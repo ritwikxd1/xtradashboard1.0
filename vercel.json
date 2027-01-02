@@ -1,0 +1,11 @@
+{
+  "cleanUrls": true,
+  "regions": ["bom1"],
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/login",
+      "permanent": false
+    }
+  ]
+}
