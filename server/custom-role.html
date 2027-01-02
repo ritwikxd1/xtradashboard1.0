@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Custom Role</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Custom Role", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      const ALIASES = [
+        ["auth_role", "Authorized (reqrole)"], ["staff", "Staff"], ["mod", "Mod"],
+        ["owner", "Owner Alias"], ["vip", "VIP"], ["girl", "Girl"],
+        ["guest", "Guest"], ["frnd", "Friend"], ["baby", "Baby"], ["couple", "Couple"],
+      ];
+
+      async function load() {
+        try {
+          const [data, res] = await Promise.all([A.api("GET", "modules/customrole"), A.getResources(gid)]);
+          const row = (data.roles && data.roles[0]) || {};
+          const customs = data.custom_roles || [];
+          root.textContent = "";
+
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("h1", { text: "Custom Role" }),
+            A.el("p", { text: "Assign roles to default aliases or create custom toggle aliases. Roles with dangerous permissions are blocked automatically." }),
+          ]));
+
+          // Aliases
+          const selects = {};
+          const grid = A.el("div", { class: "form-grid cols-2" }, ALIASES.map(([col, lbl]) => {
+            const sel = A.roleOptions(res, row[col], "— None —", true);
+            selects[col] = sel;
+            return A.el("div", { class: "field" }, [A.el("label", { text: lbl }), sel]);
+          }));
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("div", { class: "panel-head" }, [
+              A.el("h2", { class: "panel-title", text: "Default Role Aliases" }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-teal", text: "Save Aliases",
+                onclick: async () => {
+                  const payload = {};
+                  for (const [col] of ALIASES) payload[col] = selects[col].value || null;
+                  try {
+                    await A.api("PUT", "modules/customrole/roles", payload);
+                    A.toast("Role aliases saved!");
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]),
+            grid,
+          ]));
+
+          // Custom named commands
+          const nameIn = A.el("input", { class: "input", placeholder: "Alias name (e.g. designer)" });
+          const rSel = A.roleOptions(res, "", "Select role…", true);
+          const list = A.el("div", { class: "row-list", style: "margin-top:14px" });
+          if (!customs.length) list.appendChild(A.el("div", { class: "empty-note", text: "No custom role aliases created yet." }));
+          for (const c of customs) {
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: c.name }),
+                A.el("div", { class: "list-item-sub", text: A.roleName(res, c.role_id) + " (" + c.role_id + ")" }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/customrole/custom_roles", { name: c.name }); A.toast("Deleted."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Custom Aliases (" + customs.length + ")", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Alias Command Name" }), nameIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Target Role" }), rSel]),
+            ]),
+            A.el("div", { style: "margin-top:12px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Add Alias",
+              onclick: async () => {
+                const n = nameIn.value.trim().toLowerCase();
+                if (!n || !rSel.value) return A.toast("Enter alias name and pick a role.", true);
+                try {
+                  await A.api("PUT", "modules/customrole/custom_roles", { name: n, role_id: rSel.value });
+                  A.toast("Custom alias saved!");
+                  load();
+                } catch (e) { A.toast(e.message, true); }
+              },
+            })),
+            list,
+          ]));
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

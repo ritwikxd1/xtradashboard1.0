@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Giveaway</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Giveaway", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      let tab = "start";
+      let gData = null;
+      let res = null;
+
+      function render() {
+        const active = gData.active || [];
+        const ended = gData.ended || [];
+        const s = gData.settings || {};
+        root.textContent = "";
+
+        root.appendChild(A.el("div", { class: "page-hero" }, [
+          A.el("h1", { text: "Giveaway Manager" }),
+          A.el("p", { text: "Start real giveaways, end active ones early, reroll ended giveaways, and configure default appearance." }),
+        ]));
+
+        root.appendChild(A.el("div", { class: "tabs" }, [
+          A.el("button", { type: "button", class: "tab-btn" + (tab === "start" ? " active" : ""), text: "Start", onclick: () => { tab = "start"; render(); } }),
+          A.el("button", { type: "button", class: "tab-btn" + (tab === "active" ? " active" : ""), text: "Active (" + active.length + ")", onclick: () => { tab = "active"; render(); } }),
+          A.el("button", { type: "button", class: "tab-btn" + (tab === "ended" ? " active" : ""), text: "Ended (" + ended.length + ")", onclick: () => { tab = "ended"; render(); } }),
+          A.el("button", { type: "button", class: "tab-btn" + (tab === "settings" ? " active" : ""), text: "Settings", onclick: () => { tab = "settings"; render(); } }),
+        ]));
+
+        if (tab === "start") {
+          const chSel = A.channelOptions(res, ["text", "news"], "", "Select giveaway channel…");
+          const durIn = A.el("input", { class: "input", value: "1h", placeholder: "e.g. 30m, 2h, 7d" });
+          const winIn = A.el("input", { class: "input", type: "number", min: "1", max: "15", value: "1" });
+          const prizeIn = A.el("input", { class: "input", placeholder: "e.g. Discord Nitro Monthly" });
+          const startBtn = A.el("button", {
+            type: "button", class: "btn-sm btn-teal", text: "Start Giveaway",
+            onclick: async () => {
+              if (!chSel.value) return A.toast("Select a channel.", true);
+              if (!prizeIn.value.trim()) return A.toast("Enter a prize.", true);
+              startBtn.disabled = true;
+              try {
+                await A.api("POST", "giveaways/start", {
+                  channel_id: chSel.value,
+                  duration: durIn.value.trim(),
+                  winners: parseInt(winIn.value || "1", 10),
+                  prize: prizeIn.value.trim(),
+                });
+                A.toast("Giveaway launched!");
+                tab = "active";
+                load();
+              } catch (e) { A.toast(e.message, true); }
+              finally { startBtn.disabled = false; }
+            },
+          });
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Start New Giveaway", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Channel" }), chSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Duration (e.g. 30m, 2h, 7d)" }), durIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Winners (1–15)" }), winIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Prize" }), prizeIn]),
+            ]),
+            A.el("div", { style: "margin-top:14px" }, startBtn),
+          ]));
+        } else if (tab === "active") {
+          const list = A.el("div", { class: "row-list" });
+          if (!active.length) list.appendChild(A.el("div", { class: "empty-note", text: "No active giveaways right now." }));
+          for (const g of active) {
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: g.prize }),
+                A.el("div", { class: "list-item-sub", text: A.channelName(res, g.channel_id) + " · " + g.winners + " winner(s) · Ends " + A.formatTime(g.ends_at) }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "End Now",
+                onclick: async () => {
+                  try {
+                    await A.api("POST", "giveaways/" + g.message_id + "/end", {});
+                    A.toast("Giveaway ended!");
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Active Giveaways", style: "margin-bottom:12px" }),
+            list,
+          ]));
+        } else if (tab === "ended") {
+          const list = A.el("div", { class: "row-list" });
+          if (!ended.length) list.appendChild(A.el("div", { class: "empty-note", text: "No ended giveaway history recorded yet." }));
+          for (const g of ended) {
+            const winText = (g.winner_ids && g.winner_ids.length) ? "Winners: " + g.winner_ids.join(", ") : "No winners recorded";
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: g.prize }),
+                A.el("div", { class: "list-item-sub", text: A.channelName(res, g.channel_id) + " · " + winText + " · Ended " + A.formatTime(g.ended_at) }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-outline", text: "Reroll",
+                onclick: async () => {
+                  try {
+                    const r = await A.api("POST", "giveaways/" + g.message_id + "/reroll", {});
+                    A.toast("Rerolled! Winner ID: " + r.winner_id);
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Ended Giveaways", style: "margin-bottom:12px" }),
+            list,
+          ]));
+        } else {
+          const staffSel = A.roleOptions(res, s.staff_role, "— None —", true);
+          const imgIn = A.el("input", { class: "input", value: s.image_url || "", placeholder: "https://… banner image URL" });
+          const thumbIn = A.el("input", { class: "input", value: s.thumbnail_url || "", placeholder: "https://… thumbnail URL" });
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Giveaway Settings", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Giveaway Staff Role" }), staffSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Default Image URL" }), imgIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Default Thumbnail URL" }), thumbIn]),
+            ]),
+            A.el("div", { style: "margin-top:14px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Save Settings",
+              onclick: async () => {
+                try {
+                  await A.api("PUT", "modules/giveaway_settings/GiveawaySettings", {
+                    staff_role: staffSel.value || null,
+                    image_url: imgIn.value.trim() || null,
+                    thumbnail_url: thumbIn.value.trim() || null,
+                  });
+                  A.toast("Giveaway settings saved!");
+                  load();
+                } catch (e) { A.toast(e.message, true); }
+              },
+            })),
+          ]));
+        }
+      }
+
+      async function load() {
+        try {
+          const [g, r] = await Promise.all([A.api("GET", "giveaways"), A.getResources(gid)]);
+          gData = g;
+          res = r;
+          render();
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

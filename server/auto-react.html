@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Auto React</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Auto React", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      async function load() {
+        try {
+          const [data, res] = await Promise.all([A.api("GET", "modules/autoreact"), A.getResources(gid)]);
+          const enabled = !data.settings || !data.settings.length || Number(data.settings[0].enabled) === 1;
+          const triggers = data.triggers || [];
+          const chReacts = data.channel_reacts || [];
+          const ignores = data.ignores || [];
+
+          root.textContent = "";
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("h1", { text: "Auto React" }),
+            A.el("p", { text: "Automatically react to keyword triggers and every message in selected channels." }),
+          ]));
+
+          const sw = A.el("input", { type: "checkbox", checked: enabled });
+          sw.addEventListener("change", async () => {
+            try { await A.api("PUT", "modules/autoreact/settings", { enabled: sw.checked ? 1 : 0 }); A.toast("Auto React updated!"); }
+            catch (e) { sw.checked = !sw.checked; A.toast(e.message, true); }
+          });
+          root.appendChild(A.el("section", { class: "panel" }, A.el("div", { class: "toggle-row" }, [
+            A.el("div", { class: "toggle-info" }, [
+              A.el("strong", { text: "Enable Auto React" }),
+              A.el("span", { text: "Master switch for keyword and channel auto-reactions." }),
+            ]),
+            A.el("label", { class: "switch" }, [sw, A.el("span", { class: "slider" })]),
+          ])));
+
+          // Triggers
+          const wIn = A.el("input", { class: "input", placeholder: "Trigger keyword (e.g. hi)" });
+          const eIn = A.el("input", { class: "input", placeholder: "Emojis (space or comma separated)" });
+          const tList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!triggers.length) tList.appendChild(A.el("div", { class: "empty-note", text: "No keyword triggers yet." }));
+          for (const t of triggers) {
+            tList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: t.word }),
+                A.el("div", { class: "list-item-sub", text: t.emojis }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/autoreact/triggers", { word: t.word }); A.toast("Deleted."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Keyword Triggers (" + triggers.length + ")", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Keyword" }), wIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Emojis" }), eIn]),
+            ]),
+            A.el("div", { style: "margin-top:12px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Add Trigger",
+              onclick: async () => {
+                if (!wIn.value.trim() || !eIn.value.trim()) return A.toast("Keyword and emojis required.", true);
+                try { await A.api("PUT", "modules/autoreact/triggers", { word: wIn.value.trim().toLowerCase(), emojis: eIn.value.trim() }); A.toast("Trigger saved!"); load(); }
+                catch (e) { A.toast(e.message, true); }
+              },
+            })),
+            tList,
+          ]));
+
+          // Channel reacts
+          const cSel = A.channelOptions(res, ["text", "news"], "", "Select channel…");
+          const ceIn = A.el("input", { class: "input", placeholder: "Emojis (e.g. 👍 ❤️)" });
+          const cList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!chReacts.length) cList.appendChild(A.el("div", { class: "empty-note", text: "No channel auto-reacts configured." }));
+          for (const c of chReacts) {
+            cList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: A.channelName(res, c.channel_id) }),
+                A.el("div", { class: "list-item-sub", text: c.emojis }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/autoreact/channel_reacts", { channel_id: c.channel_id }); A.toast("Deleted."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Channel Auto-Reacts (" + chReacts.length + ")", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Channel" }), cSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Emojis" }), ceIn]),
+            ]),
+            A.el("div", { style: "margin-top:12px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Save Channel React",
+              onclick: async () => {
+                if (!cSel.value || !ceIn.value.trim()) return A.toast("Channel and emojis required.", true);
+                try { await A.api("PUT", "modules/autoreact/channel_reacts", { channel_id: cSel.value, emojis: ceIn.value.trim() }); A.toast("Saved!"); load(); }
+                catch (e) { A.toast(e.message, true); }
+              },
+            })),
+            cList,
+          ]));
+
+          // Ignores
+          const igType = A.el("select", { class: "select" }, [
+            A.el("option", { value: "channel", text: "Channel ID" }),
+            A.el("option", { value: "role", text: "Role ID" }),
+            A.el("option", { value: "user", text: "User ID" }),
+          ]);
+          const igId = A.el("input", { class: "input", placeholder: "Discord ID" });
+          const igList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!ignores.length) igList.appendChild(A.el("div", { class: "empty-note", text: "No ignore rules." }));
+          for (const ig of ignores) {
+            igList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: (ig.type === "role" ? A.roleName(res, ig.target_id) : ig.type === "channel" ? A.channelName(res, ig.target_id) : ig.target_id) }),
+                A.el("div", { class: "list-item-sub", text: (ig.type || "target").toUpperCase() + " · " + ig.target_id }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/autoreact/ignores", { target_id: ig.target_id }); A.toast("Removed."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Ignores (" + ignores.length + ")", style: "margin-bottom:12px" }),
+            A.el("div", { class: "inline-actions" }, [
+              A.el("div", { style: "min-width:130px" }, igType),
+              A.el("div", { style: "flex:1;min-width:180px" }, igId),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-teal", text: "Add Ignore",
+                onclick: async () => {
+                  if (!/^\d{15,22}$/.test(igId.value.trim())) return A.toast("Invalid ID", true);
+                  try { await A.api("PUT", "modules/autoreact/ignores", { target_id: igId.value.trim(), type: igType.value }); A.toast("Added."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]),
+            igList,
+          ]));
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:120px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

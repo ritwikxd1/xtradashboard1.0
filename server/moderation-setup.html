@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Moderation Setup</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Moderation Setup", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      async function load() {
+        try {
+          const [res, cr, jail, mt] = await Promise.all([
+            A.getResources(gid),
+            A.api("GET", "modules/customrole").catch(() => ({ roles: [] })),
+            A.api("GET", "modules/jail").catch(() => ({ jail_settings: [] })),
+            A.api("GET", "modules/modtools").catch(() => ({ antibot_channels: [], antibot_whitelist: [] })),
+          ]);
+          const aliasRow = (cr && cr.roles && cr.roles[0]) || {};
+          const jRow = (jail && jail.jail_settings && jail.jail_settings[0]) || {};
+          const abCh = (mt && mt.antibot_channels) || [];
+          const abBot = (mt && mt.antibot_whitelist) || [];
+
+          root.textContent = "";
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("h1", { text: "Moderation Setup" }),
+            A.el("p", { text: "Configure moderator and staff role aliases, jail channels, and anti-bot channel protection." }),
+          ]));
+
+          // Mod & Staff role aliases
+          const modSel = A.roleOptions(res, aliasRow.mod, "— None —", true);
+          const staffSel = A.roleOptions(res, aliasRow.staff, "— None —", true);
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Moderator & Staff Roles", style: "margin-bottom:4px" }),
+            A.el("p", { class: "panel-sub", text: "Saved directly to customrole.roles (mod & staff).", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Mod Role Alias" }), modSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Staff Role Alias" }), staffSel]),
+            ]),
+            A.el("div", { style: "margin-top:14px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Save Mod Roles",
+              onclick: async () => {
+                try {
+                  await A.api("PUT", "modules/customrole/roles", { mod: modSel.value || null, staff: staffSel.value || null });
+                  A.toast("Moderation role aliases saved!");
+                } catch (e) { A.toast(e.message, true); }
+              },
+            })),
+          ]));
+
+          // Jail Settings
+          const jrSel = A.roleOptions(res, jRow.jail_role, "— None —", true);
+          const jcSel = A.channelOptions(res, ["text"], jRow.jail_channel, "— None —");
+          const jlSel = A.channelOptions(res, ["text"], jRow.log_channel, "— None —");
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Jail System Settings", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Jail Role" }), jrSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Jail Channel" }), jcSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Jail Log Channel" }), jlSel]),
+            ]),
+            A.el("div", { class: "inline-actions", style: "margin-top:14px" }, [
+              A.el("button", {
+                type: "button", class: "btn-sm btn-teal", text: "Save Jail Settings",
+                onclick: async () => {
+                  try {
+                    await A.api("PUT", "modules/jail/jail_settings", {
+                      jail_role: jrSel.value || null,
+                      jail_channel: jcSel.value || null,
+                      log_channel: jlSel.value || null,
+                    });
+                    A.toast("Jail settings saved!");
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+              A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/module?m=jail", gid), text: "Manage Jail Bypasses" }),
+            ]),
+          ]));
+
+          // Anti-bot channels
+          const abSel = A.channelOptions(res, ["text"], "", "Select channel for anti-bot…");
+          const abList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!abCh.length) abList.appendChild(A.el("div", { class: "empty-note", text: "No anti-bot channels configured." }));
+          for (const c of abCh) {
+            abList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("span", { class: "list-item-title", text: A.channelName(res, c.channel_id) }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/modtools/antibot_channels", { channel_id: c.channel_id }); A.toast("Removed."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          const botIn = A.el("input", { class: "input", placeholder: "Whitelisted Bot ID" });
+          const botList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!abBot.length) botList.appendChild(A.el("div", { class: "empty-note", text: "No whitelisted bots." }));
+          for (const b of abBot) {
+            botList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("span", { class: "list-item-title", text: "Bot ID: " + b.bot_id }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/modtools/antibot_whitelist", { bot_id: b.bot_id }); A.toast("Removed."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Anti-Bot Channels & Bot Whitelist", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", null, [
+                A.el("div", { class: "inline-actions" }, [
+                  A.el("div", { style: "flex:1;min-width:150px" }, abSel),
+                  A.el("button", {
+                    type: "button", class: "btn-sm btn-teal", text: "Add",
+                    onclick: async () => {
+                      if (!abSel.value) return;
+                      try { await A.api("PUT", "modules/modtools/antibot_channels", { channel_id: abSel.value }); A.toast("Added."); load(); }
+                      catch (e) { A.toast(e.message, true); }
+                    },
+                  }),
+                ]),
+                abList,
+              ]),
+              A.el("div", null, [
+                A.el("div", { class: "inline-actions" }, [
+                  A.el("div", { style: "flex:1;min-width:150px" }, botIn),
+                  A.el("button", {
+                    type: "button", class: "btn-sm btn-teal", text: "Whitelist",
+                    onclick: async () => {
+                      if (!/^\d{15,22}$/.test(botIn.value.trim())) return A.toast("Invalid Bot ID", true);
+                      try { await A.api("PUT", "modules/modtools/antibot_whitelist", { bot_id: botIn.value.trim() }); A.toast("Added."); load(); }
+                      catch (e) { A.toast(e.message, true); }
+                    },
+                  }),
+                ]),
+                botList,
+              ]),
+            ]),
+          ]));
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

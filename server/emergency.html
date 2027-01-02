@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Emergency Mode</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Emergency Mode", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      function render(data, res) {
+        const roles = data.emergency_roles || [];
+        const auth = data.authorised_users || [];
+        const restore = data.restore_roles || [];
+        root.textContent = "";
+
+        root.appendChild(A.el("div", { class: "page-hero" }, [
+          A.el("h1", { text: "Emergency Mode" }),
+          A.el("p", { text: "Server Owner only. Configure which dangerous roles are stripped during an emergency and who can trigger it (max 5 authorized users)." }),
+        ]));
+
+        if (restore.length > 0) {
+          root.appendChild(A.noticeBox(restore.length + " role(s) currently have saved restore data. Run emergencyrestore in Discord when the server is safe."));
+        }
+
+        const autoBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Auto-Add Dangerous Roles",
+          onclick: async () => {
+            autoBtn.disabled = true;
+            try {
+              const r = await A.api("POST", "emergency/auto-populate", {});
+              A.toast("Added " + (r.added ? r.added.length : 0) + " dangerous role(s).");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { autoBtn.disabled = false; }
+          },
+        });
+
+        const roleSelect = A.roleOptions(res, "", "Select role to add…", true);
+        const addRoleBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Add Role",
+          onclick: async () => {
+            if (!roleSelect.value) return A.toast("Select a role first.", true);
+            addRoleBtn.disabled = true;
+            try {
+              await A.api("PUT", "modules/emergency/emergency_roles", { role_id: roleSelect.value });
+              A.toast("Emergency role added.");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { addRoleBtn.disabled = false; }
+          },
+        });
+
+        const roleList = A.el("div", { class: "row-list", style: "margin-top:14px" });
+        if (!roles.length) {
+          roleList.appendChild(A.el("div", { class: "empty-note", text: "No emergency roles configured yet." }));
+        } else {
+          for (const r of roles) {
+            roleList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: A.roleName(res, r.role_id) }),
+                A.el("div", { class: "list-item-sub", text: "ID: " + r.role_id }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try {
+                    await A.api("DELETE", "modules/emergency/emergency_roles", { role_id: r.role_id });
+                    A.toast("Emergency role removed.");
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+        }
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("div", null, [
+              A.el("h2", { class: "panel-title", text: "Emergency Roles (" + roles.length + ")" }),
+              A.el("p", { class: "panel-sub", text: "Same role list used by emergency enable / role add in Discord." }),
+            ]),
+            autoBtn,
+          ]),
+          A.el("div", { class: "inline-actions" }, [
+            A.el("div", { style: "flex:1;min-width:200px" }, roleSelect),
+            addRoleBtn,
+          ]),
+          roleList,
+        ]));
+
+        const uidInput = A.el("input", { class: "input", placeholder: "User Discord ID" });
+        const addAuthBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Authorize",
+          disabled: auth.length >= 5,
+          onclick: async () => {
+            const uid = uidInput.value.trim();
+            if (!/^\d{15,22}$/.test(uid)) return A.toast("Enter a valid Discord User ID.", true);
+            addAuthBtn.disabled = true;
+            try {
+              await A.api("PUT", "modules/emergency/authorised_users", { user_id: uid });
+              A.toast("Authorized user added.");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { addAuthBtn.disabled = false; }
+          },
+        });
+
+        const authList = A.el("div", { class: "row-list", style: "margin-top:14px" });
+        if (!auth.length) {
+          authList.appendChild(A.el("div", { class: "empty-note", text: "No authorized users added (max 5)." }));
+        } else {
+          for (const u of auth) {
+            authList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: "User ID: " + u.user_id }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try {
+                    await A.api("DELETE", "modules/emergency/authorised_users", { user_id: u.user_id });
+                    A.toast("Authorized user removed.");
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+        }
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("div", null, [
+              A.el("h2", { class: "panel-title", text: "Authorized Users (" + auth.length + "/5)" }),
+              A.el("p", { class: "panel-sub", text: "Trusted users permitted to execute emergency lockdown commands." }),
+            ]),
+          ]),
+          A.el("div", { class: "inline-actions" }, [
+            A.el("div", { style: "flex:1;min-width:200px" }, uidInput),
+            addAuthBtn,
+          ]),
+          authList,
+        ]));
+      }
+
+      async function load() {
+        try {
+          const [data, res] = await Promise.all([A.api("GET", "modules/emergency"), A.getResources(gid)]);
+          render(data, res);
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

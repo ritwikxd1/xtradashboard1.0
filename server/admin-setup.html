@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Admin Setup</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Admin Setup", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      async function load() {
+        try {
+          const [info, res, extra, cr, mt] = await Promise.all([
+            A.api("GET", ""),
+            A.getResources(gid),
+            A.api("GET", "modules/extraowners").catch(() => null),
+            A.api("GET", "modules/customrole").catch(() => ({ roles: [] })),
+            A.api("GET", "modules/modtools").catch(() => ({ trusted_users: [] })),
+          ]);
+          const aliasRow = (cr && cr.roles && cr.roles[0]) || {};
+          const owners = (extra && extra.extraowners) || [];
+          const trusted = (mt && mt.trusted_users) || [];
+
+          root.textContent = "";
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("h1", { text: "Admin Setup" }),
+            A.el("p", { text: "Configure bot prefix, authorized/owner role aliases, extra owners, and trusted users." }),
+          ]));
+
+          // Prefix
+          const pfxIn = A.el("input", { class: "input", maxlength: "5", value: info.prefix || "" });
+          const pfxBtn = A.el("button", {
+            type: "button", class: "btn-sm btn-teal", text: "Save Prefix",
+            onclick: async () => {
+              try {
+                await A.api("PATCH", "", { prefix: pfxIn.value.trim() });
+                A.toast("Prefix updated!");
+              } catch (e) { A.toast(e.message, true); }
+            },
+          });
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Command Prefix", style: "margin-bottom:10px" }),
+            A.el("div", { class: "inline-actions" }, [A.el("div", { style: "flex:1;min-width:140px;max-width:220px" }, pfxIn), pfxBtn]),
+          ]));
+
+          // Auth & Owner role aliases (customrole.roles)
+          const authSel = A.roleOptions(res, aliasRow.auth_role, "— None —", true);
+          const ownerSel = A.roleOptions(res, aliasRow.owner, "— None —", true);
+          const saveAliases = A.el("button", {
+            type: "button", class: "btn-sm btn-teal", text: "Save Admin Roles",
+            onclick: async () => {
+              try {
+                await A.api("PUT", "modules/customrole/roles", {
+                  auth_role: authSel.value || null,
+                  owner: ownerSel.value || null,
+                });
+                A.toast("Admin role aliases saved!");
+              } catch (e) { A.toast(e.message, true); }
+            },
+          });
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("div", { class: "panel-head" }, [
+              A.el("div", null, [
+                A.el("h2", { class: "panel-title", text: "Authorized & Owner Roles" }),
+                A.el("p", { class: "panel-sub", text: "Stored in customrole.roles (auth_role & owner). Dangerous permissions are blocked by the bot." }),
+              ]),
+            ]),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Authorized Role (reqrole)" }), authSel]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Owner Alias Role" }), ownerSel]),
+            ]),
+            A.el("div", { style: "margin-top:14px" }, saveAliases),
+          ]));
+
+          // Extra Owners (owner only)
+          const eoBox = A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Extra Owners (" + owners.length + ")", style: "margin-bottom:4px" }),
+            A.el("p", { class: "panel-sub", text: "Security-level co-owners (Server Owner only).", style: "margin-bottom:12px" }),
+          ]);
+          if (extra === null) {
+            eoBox.appendChild(A.noticeBox("Only the Server Owner can view and manage Extra Owners."));
+          } else {
+            const eoIn = A.el("input", { class: "input", placeholder: "User Discord ID" });
+            eoBox.appendChild(A.el("div", { class: "inline-actions", style: "margin-bottom:12px" }, [
+              A.el("div", { style: "flex:1;min-width:180px" }, eoIn),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-teal", text: "Add Extra Owner",
+                onclick: async () => {
+                  if (!/^\d{15,22}$/.test(eoIn.value.trim())) return A.toast("Invalid User ID", true);
+                  try { await A.api("PUT", "modules/extraowners/extraowners", { owner_id: eoIn.value.trim() }); A.toast("Extra owner added!"); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+            const eoList = A.el("div", { class: "row-list" });
+            if (!owners.length) eoList.appendChild(A.el("div", { class: "empty-note", text: "No extra owners configured." }));
+            for (const o of owners) {
+              eoList.appendChild(A.el("div", { class: "list-item" }, [
+                A.el("span", { class: "list-item-title", text: "User ID: " + o.owner_id }),
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                  onclick: async () => {
+                    try { await A.api("DELETE", "modules/extraowners/extraowners", { owner_id: o.owner_id }); A.toast("Removed."); load(); }
+                    catch (e) { A.toast(e.message, true); }
+                  },
+                }),
+              ]));
+            }
+            eoBox.appendChild(eoList);
+          }
+          root.appendChild(eoBox);
+
+          // Trusted users (modtools)
+          const trIn = A.el("input", { class: "input", placeholder: "User Discord ID" });
+          const trList = A.el("div", { class: "row-list", style: "margin-top:12px" });
+          if (!trusted.length) trList.appendChild(A.el("div", { class: "empty-note", text: "No trusted users added." }));
+          for (const t of trusted) {
+            trList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("span", { class: "list-item-title", text: "User ID: " + t.user_id }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/modtools/trusted_users", { user_id: t.user_id }); A.toast("Removed."); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Trusted Users (" + trusted.length + ")", style: "margin-bottom:4px" }),
+            A.el("p", { class: "panel-sub", text: "Bypass list used by modtools.", style: "margin-bottom:12px" }),
+            A.el("div", { class: "inline-actions" }, [
+              A.el("div", { style: "flex:1;min-width:180px" }, trIn),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-teal", text: "Add Trusted User",
+                onclick: async () => {
+                  if (!/^\d{15,22}$/.test(trIn.value.trim())) return A.toast("Invalid User ID", true);
+                  try { await A.api("PUT", "modules/modtools/trusted_users", { user_id: trIn.value.trim() }); A.toast("Trusted user added!"); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]),
+            trList,
+          ]));
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

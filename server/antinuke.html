@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Antinuke</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Antinuke", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      const FLAGS = [
+        ["ban", "Ban"], ["kick", "Kick"], ["prune", "Prune"], ["botadd", "Bot Add"],
+        ["serverup", "Server Update"], ["memup", "Member Update"], ["chcr", "Channel Create"],
+        ["chdl", "Channel Delete"], ["chup", "Channel Update"], ["rlcr", "Role Create"],
+        ["rlup", "Role Update"], ["rldl", "Role Delete"], ["meneve", "Mention @everyone"],
+        ["mngweb", "Manage Webhooks"], ["mngstemo", "Stickers & Emojis"],
+      ];
+
+      function render(state) {
+        const anti = state.antinuke;
+        const wl = state.whitelisted_users;
+        root.textContent = "";
+
+        root.appendChild(A.el("div", { class: "page-hero" }, [
+          A.el("h1", { text: "Antinuke Protection" }),
+          A.el("p", { text: "Control real-time anti-nuke protection, whitelist trusted users per action, and configure logging." }),
+        ]));
+
+        const toggle = A.el("input", { type: "checkbox", checked: anti.enabled });
+        toggle.addEventListener("change", async () => {
+          toggle.disabled = true;
+          try {
+            await A.api("PATCH", "", { antinuke: toggle.checked });
+            A.toast(toggle.checked ? "Antinuke enabled!" : "Antinuke disabled.");
+            load();
+          } catch (e) {
+            toggle.checked = !toggle.checked;
+            A.toast(e.message, true);
+          } finally { toggle.disabled = false; }
+        });
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "toggle-row" }, [
+            A.el("div", { class: "toggle-info" }, [
+              A.el("strong", { text: "Enable Antinuke" }),
+              A.el("span", { text: "Automatically stops destructive admin actions (Owner / Extra Owner only)." }),
+            ]),
+            A.el("label", { class: "switch" }, [toggle, A.el("span", { class: "slider" })]),
+          ]),
+          A.el("div", { class: "inline-actions", style: "margin-top:12px" }, [
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/module?m=logging", gid), text: "Configure Antinuke / Alert Logging" }),
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/module?m=extraowners", gid), text: "Manage Extra Owners" }),
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/limit-system", gid), text: "Limit System (Soon)" }),
+          ]),
+        ]));
+
+        // Add whitelist user form
+        const uidInput = A.el("input", { class: "input", placeholder: "User Discord ID (15-22 digits)" });
+        const flagChecks = {};
+        const flagsGrid = A.el("div", { class: "flags-grid" }, FLAGS.map(([k, lbl]) => {
+          const cb = A.el("input", { type: "checkbox" });
+          flagChecks[k] = cb;
+          return A.el("label", { class: "flag-chip" }, [cb, A.el("span", { text: lbl })]);
+        }));
+
+        const allBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-outline", text: "Select All Flags",
+          onclick: () => Object.values(flagChecks).forEach((c) => { c.checked = true; }),
+        });
+
+        const addBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Save Whitelist Entry",
+          onclick: async () => {
+            const uid = uidInput.value.trim();
+            if (!/^\d{15,22}$/.test(uid)) return A.toast("Enter a valid Discord User ID.", true);
+            const payload = { user_id: uid };
+            for (const [k] of FLAGS) payload[k] = flagChecks[k].checked ? 1 : 0;
+            addBtn.disabled = true;
+            try {
+              await A.api("PUT", "modules/antinuke/whitelisted_users", payload);
+              A.toast("Whitelist saved!");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { addBtn.disabled = false; }
+          },
+        });
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("div", null, [
+              A.el("h2", { class: "panel-title", text: "Add / Update Whitelist" }),
+              A.el("p", { class: "panel-sub", text: "Exempt trusted members or bots from specific antinuke checks." }),
+            ]),
+            allBtn,
+          ]),
+          A.el("div", { class: "field" }, [A.el("label", { text: "User ID" }), uidInput]),
+          flagsGrid,
+          A.el("div", { style: "margin-top:14px" }, addBtn),
+        ]));
+
+        // Current whitelisted users
+        const list = A.el("div", { class: "row-list" });
+        if (!wl.length) {
+          list.appendChild(A.el("div", { class: "empty-note", text: "No whitelisted users yet." }));
+        } else {
+          for (const row of wl) {
+            const active = FLAGS.filter(([k]) => Boolean(row[k])).map(([, l]) => l);
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: "User ID: " + row.user_id }),
+                A.el("div", { class: "list-item-sub", text: active.length ? active.join(", ") : "No permissions whitelisted" }),
+              ]),
+              A.el("div", { class: "inline-actions" }, [
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-outline", text: "Edit",
+                  onclick: () => {
+                    uidInput.value = row.user_id;
+                    for (const [k] of FLAGS) flagChecks[k].checked = Boolean(row[k]);
+                    uidInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                  },
+                }),
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                  onclick: async () => {
+                    try {
+                      await A.api("DELETE", "modules/antinuke/whitelisted_users", { user_id: row.user_id });
+                      A.toast("User removed from whitelist.");
+                      load();
+                    } catch (e) { A.toast(e.message, true); }
+                  },
+                }),
+              ]),
+            ]));
+          }
+        }
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("h2", { class: "panel-title", text: "Whitelisted Users (" + wl.length + ")" }),
+          ]),
+          list,
+        ]));
+      }
+
+      async function load() {
+        try {
+          const data = await A.api("GET", "modules/antinuke");
+          const enabled = Boolean((data.antinuke || [])[0] && data.antinuke[0].status);
+          render({ antinuke: { enabled }, whitelisted_users: data.whitelisted_users || [] });
+        } catch (e) {
+          root.textContent = "";
+          root.append(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:80px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

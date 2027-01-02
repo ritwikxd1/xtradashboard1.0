@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Autorole</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Autorole", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      async function load() {
+        try {
+          const info = await A.api("GET", "");
+          const roles = (info.roles || []).filter((r) => !r.managed);
+          const humans = new Set((info.autorole && info.autorole.humans) || []);
+          const bots = new Set((info.autorole && info.autorole.bots) || []);
+
+          function buildPicker(title, sub, set) {
+            const box = A.el("div", { class: "chip-picker" });
+            const counter = A.el("span", { class: "badge teal", text: set.size + "/10" });
+            function renderChips() {
+              counter.textContent = set.size + "/10";
+              box.textContent = "";
+              if (!roles.length) {
+                box.appendChild(A.el("div", { class: "empty-note", text: "No assignable roles found." }));
+                return;
+              }
+              for (const r of roles) {
+                const selected = set.has(String(r.id));
+                const disabled = !r.assignable && !selected;
+                const chip = A.el("button", {
+                  type: "button",
+                  class: "pick-chip" + (selected ? " selected" : ""),
+                  disabled,
+                  title: disabled ? "Above Xtra's highest role" : r.name,
+                  onclick: () => {
+                    const id = String(r.id);
+                    if (set.has(id)) set.delete(id);
+                    else {
+                      if (set.size >= 10) return A.toast("Maximum 10 roles allowed.", true);
+                      set.add(id);
+                    }
+                    renderChips();
+                  },
+                }, (selected ? "✓ @" : "@") + r.name);
+                box.appendChild(chip);
+              }
+            }
+            renderChips();
+            return A.el("section", { class: "panel" }, [
+              A.el("div", { class: "panel-head" }, [
+                A.el("div", null, [
+                  A.el("h2", { class: "panel-title", text: title }),
+                  A.el("p", { class: "panel-sub", text: sub }),
+                ]),
+                counter,
+              ]),
+              box,
+            ]);
+          }
+
+          root.textContent = "";
+          root.append(
+            A.el("div", { class: "page-hero" }, [
+              A.el("h1", { text: "Autorole" }),
+              A.el("p", { text: "Automatically assign join-time roles to new human members and bots (up to 10 each)." }),
+            ]),
+            buildPicker("Human Autoroles", "Assigned when a human user joins.", humans),
+            buildPicker("Bot Autoroles", "Assigned when a bot joins.", bots),
+            A.el("div", { class: "inline-actions" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Save Autorole",
+              onclick: async () => {
+                try {
+                  await A.api("PATCH", "", { autorole: { humans: Array.from(humans), bots: Array.from(bots) } });
+                  A.toast("Autorole saved!");
+                  load();
+                } catch (e) { A.toast(e.message, true); }
+              },
+            }))
+          );
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:120px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

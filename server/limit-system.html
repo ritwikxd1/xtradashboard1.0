@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Limit System</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Limit System", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      root.appendChild(A.el("section", { class: "panel", style: "text-align:center;padding:42px 24px" }, [
+        A.el("span", { class: "badge amber", text: "Coming soon", style: "margin-bottom:14px" }),
+        A.el("h1", { style: "font-size:26px;font-weight:800;margin-bottom:10px", text: "Limit System" }),
+        A.el("p", {
+          style: "max-width:480px;margin:0 auto 22px;color:var(--t2);font-size:14.5px;line-height:1.6",
+          text: "Your XTRA bot does not currently enforce an action-rate Limit System in its antinuke handlers (only unused helper stubs exist in cogs/commands/antinuke.py without a limit_settings table or DEFAULT_LIMITS config). To avoid fake toggles, configuration will unlock here once the bot implements live rate-limit enforcement.",
+        }),
+        A.el("div", { class: "inline-actions", style: "justify-content:center" }, [
+          A.el("a", { class: "btn-sm btn-teal", href: A.withId("/server/antinuke", gid), text: "Open Antinuke" }),
+          A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server", gid), text: "Back to Overview" }),
+        ]),
+      ]));
+    })();
+  </script>
+</body>
+</html>

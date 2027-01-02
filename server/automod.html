@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Automod</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Automod", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      const EVENTS = [
+        "Anti spam", "Anti caps", "Anti link", "Anti invites",
+        "Anti mass mention", "Anti emoji spam", "Anti NSFW link",
+        "Anti bad words", "Anti flood", "Anti zalgo",
+      ];
+      const PUNISHMENTS = ["Mute", "Kick", "Ban", "Delete"];
+
+      function render(data, res) {
+        const enabled = Boolean((data.automod || [])[0] && Number(data.automod[0].enabled) === 1);
+        const logCh = ((data.automod_logging || [])[0] || {}).log_channel || "";
+        const ruleMap = new Map();
+        for (const r of data.automod_punishments || []) ruleMap.set(r.event, r.punishment);
+        const ignored = data.automod_ignored || [];
+
+        root.textContent = "";
+        root.appendChild(A.el("div", { class: "page-hero" }, [
+          A.el("h1", { text: "Automod" }),
+          A.el("p", { text: "Enable automated protection rules, choose punishments, set logging, and manage exemptions." }),
+        ]));
+
+        // Master toggle & log channel
+        const master = A.el("input", { type: "checkbox", checked: enabled });
+        master.addEventListener("change", async () => {
+          master.disabled = true;
+          try {
+            await A.api("PUT", "modules/automod/automod", { enabled: master.checked ? 1 : 0 });
+            A.toast(master.checked ? "Automod enabled!" : "Automod disabled.");
+            load();
+          } catch (e) { master.checked = !master.checked; A.toast(e.message, true); }
+          finally { master.disabled = false; }
+        });
+
+        const logSel = A.channelOptions(res, ["text", "news"], logCh, "— No log channel —");
+        const saveLogBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Save Log Channel",
+          onclick: async () => {
+            saveLogBtn.disabled = true;
+            try {
+              if (!logSel.value) await A.api("DELETE", "modules/automod/automod_logging", {});
+              else await A.api("PUT", "modules/automod/automod_logging", { log_channel: logSel.value });
+              A.toast("Automod logging updated!");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { saveLogBtn.disabled = false; }
+          },
+        });
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "toggle-row" }, [
+            A.el("div", { class: "toggle-info" }, [
+              A.el("strong", { text: "Enable Automod" }),
+              A.el("span", { text: "Master switch for all XTRA automod listeners." }),
+            ]),
+            A.el("label", { class: "switch" }, [master, A.el("span", { class: "slider" })]),
+          ]),
+          A.el("div", { class: "inline-actions", style: "margin-top:14px" }, [
+            A.el("div", { style: "flex:1;min-width:200px" }, logSel),
+            saveLogBtn,
+          ]),
+        ]));
+
+        // Per-event rules
+        const ruleList = A.el("div", { class: "row-list" });
+        for (const ev of EVENTS) {
+          const isOn = ruleMap.has(ev);
+          const curPun = ruleMap.get(ev) || "Mute";
+          const sw = A.el("input", { type: "checkbox", checked: isOn });
+          const sel = A.el("select", { class: "select", style: "width:auto;min-width:120px" },
+            PUNISHMENTS.map((p) => A.el("option", { value: p, text: p, selected: p === curPun }))
+          );
+          sel.disabled = !isOn;
+
+          sw.addEventListener("change", async () => {
+            sw.disabled = true;
+            try {
+              if (sw.checked) {
+                await A.api("PUT", "modules/automod/automod_punishments", { event: ev, punishment: sel.value });
+                sel.disabled = false;
+                A.toast(ev + " enabled.");
+              } else {
+                await A.api("DELETE", "modules/automod/automod_punishments", { event: ev });
+                sel.disabled = true;
+                A.toast(ev + " disabled.");
+              }
+            } catch (e) { sw.checked = !sw.checked; A.toast(e.message, true); }
+            finally { sw.disabled = false; }
+          });
+
+          sel.addEventListener("change", async () => {
+            if (!sw.checked) return;
+            try {
+              await A.api("PUT", "modules/automod/automod_punishments", { event: ev, punishment: sel.value });
+              A.toast(ev + " punishment set to " + sel.value + ".");
+            } catch (e) { A.toast(e.message, true); }
+          });
+
+          ruleList.appendChild(A.el("div", { class: "list-item" }, [
+            A.el("div", { class: "list-item-main" }, [
+              A.el("div", { class: "list-item-title", text: ev }),
+            ]),
+            A.el("div", { class: "inline-actions" }, [
+              sel,
+              A.el("label", { class: "switch" }, [sw, A.el("span", { class: "slider" })]),
+            ]),
+          ]));
+        }
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("div", null, [
+              A.el("h2", { class: "panel-title", text: "Automod Rules (" + ruleMap.size + "/" + EVENTS.length + ")" }),
+              A.el("p", { class: "panel-sub", text: "Toggle each rule and select its punishment action." }),
+            ]),
+          ]),
+          ruleList,
+        ]));
+
+        // Exemptions (honestly labeled as global!)
+        const chSel = A.channelOptions(res, ["text", "news", "voice", "forum"], "", "Select exempt channel…");
+        const rlSel = A.roleOptions(res, "", "Select exempt role…", false);
+        const addCh = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Exempt Channel",
+          onclick: async () => {
+            if (!chSel.value) return;
+            try {
+              await A.api("PUT", "modules/automod/automod_ignored", { type: "channel", id: chSel.value });
+              A.toast("Exempt channel added.");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+          },
+        });
+        const addRl = A.el("button", {
+          type: "button", class: "btn-sm btn-outline", text: "Exempt Role",
+          onclick: async () => {
+            if (!rlSel.value) return;
+            try {
+              await A.api("PUT", "modules/automod/automod_ignored", { type: "role", id: rlSel.value });
+              A.toast("Exempt role added.");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+          },
+        });
+
+        const igList = A.el("div", { class: "row-list", style: "margin-top:14px" });
+        if (!ignored.length) {
+          igList.appendChild(A.el("div", { class: "empty-note", text: "No exempt channels or roles configured." }));
+        } else {
+          for (const item of ignored) {
+            const label = item.type === "role" ? A.roleName(res, item.id) : A.channelName(res, item.id);
+            igList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: label }),
+                A.el("div", { class: "list-item-sub", text: item.type.toUpperCase() + " · ID: " + item.id }),
+              ]),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try {
+                    await A.api("DELETE", "modules/automod/automod_ignored", { type: item.type, id: item.id });
+                    A.toast("Exemption removed.");
+                    load();
+                  } catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+        }
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("div", null, [
+              A.el("h2", { class: "panel-title", text: "Exemptions (Server-Wide)" }),
+              A.el("p", { class: "panel-sub", text: "Applied to all Automod rules." }),
+            ]),
+            A.el("span", { class: "badge amber", text: "Per-rule: Coming soon" }),
+          ]),
+          A.noticeBox("Xtra's automod_ignored table currently stores server-wide exemptions only (not per-rule exemptions)."),
+          A.el("div", { class: "form-grid cols-2", style: "margin-top:12px" }, [
+            A.el("div", { class: "inline-actions" }, [A.el("div", { style: "flex:1;min-width:160px" }, chSel), addCh]),
+            A.el("div", { class: "inline-actions" }, [A.el("div", { style: "flex:1;min-width:160px" }, rlSel), addRl]),
+          ]),
+          igList,
+        ]));
+      }
+
+      async function load() {
+        try {
+          const [data, res] = await Promise.all([A.api("GET", "modules/automod"), A.getResources(gid)]);
+          render(data, res);
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:100px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

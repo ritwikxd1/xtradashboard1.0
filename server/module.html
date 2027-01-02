@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Module</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const modKey = new URLSearchParams(location.search).get("m") || "";
+      const prettyName = (modKey || "Module").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      const gid = A.mountShell(prettyName, "/server");
+      if (!gid) return;
+      document.title = "XTRA | " + prettyName;
+      const root = document.getElementById("root");
+
+      const BOOL_COLS = new Set(["enabled", "status", "ping", "voice_enabled", "dm_owner", "dm_greet", "mention_user", "reply_ping", "delete_trigger"]);
+
+      function makeInput(col, val, res) {
+        if (BOOL_COLS.has(col)) {
+          const cb = A.el("input", { type: "checkbox", checked: Boolean(Number(val)) || val === true });
+          const wrap = A.el("label", { class: "switch" }, [cb, A.el("span", { class: "slider" })]);
+          wrap._getVal = () => (cb.checked ? 1 : 0);
+          return wrap;
+        }
+        if (col === "role_id" || col.endsWith("_role")) {
+          const s = A.roleOptions(res, val, "— None —", false);
+          s._getVal = () => s.value || null;
+          return s;
+        }
+        if (col === "category_id") {
+          const s = A.channelOptions(res, ["category"], val, "— None —");
+          s._getVal = () => s.value || null;
+          return s;
+        }
+        if (col.endsWith("channel_id") || col.endsWith("_channel")) {
+          const s = A.channelOptions(res, null, val, "— None —");
+          s._getVal = () => s.value || null;
+          return s;
+        }
+        if (col === "message" || col === "voice_message" || col === "embed_data") {
+          const ta = A.el("textarea", { class: "textarea", value: val != null ? String(val) : "" });
+          ta.value = val != null ? String(val) : "";
+          ta._getVal = () => ta.value;
+          return ta;
+        }
+        const inp = A.el("input", { class: "input", value: val != null ? String(val) : "", placeholder: col });
+        inp._getVal = () => inp.value;
+        return inp;
+      }
+
+      async function load() {
+        if (!/^[a-z0-9_]+$/.test(modKey)) {
+          root.appendChild(A.noticeBox("Invalid module key."));
+          return;
+        }
+        try {
+          const [schema, data, res] = await Promise.all([
+            A.getSchema(),
+            A.api("GET", "modules/" + modKey),
+            A.getResources(gid),
+          ]);
+          const def = schema[modKey];
+          if (!def) {
+            root.textContent = "";
+            root.appendChild(A.noticeBox("Unknown module: " + modKey));
+            return;
+          }
+
+          root.textContent = "";
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("div", { class: "inline-actions" }, [
+              A.el("h1", { text: prettyName }),
+              A.el("span", { class: "badge teal", text: "Access: " + def.access }),
+            ]),
+            A.el("p", { text: "Live database configuration for " + prettyName + ". All changes are logged to Recent Activity." }),
+          ]));
+
+          for (const [table, meta] of Object.entries(def.tables)) {
+            const keys = meta.keys || [];
+            const fields = meta.fields || [];
+            const allCols = [...keys, ...fields];
+            const rows = data[table] || [];
+            const isSingleton = keys.length === 0;
+
+            const panel = A.el("section", { class: "panel" }, [
+              A.el("h2", { class: "panel-title", text: table.replace(/_/g, " ") + (isSingleton ? "" : " (" + rows.length + ")"), style: "margin-bottom:12px;text-transform:capitalize" }),
+            ]);
+
+            if (isSingleton) {
+              const cur = rows[0] || {};
+              const controls = {};
+              const grid = A.el("div", { class: "form-grid cols-2" });
+              for (const col of fields) {
+                const ctrl = makeInput(col, cur[col], res);
+                controls[col] = ctrl;
+                grid.appendChild(A.el("div", { class: "field" }, [
+                  A.el("label", { text: col.replace(/_/g, " ") }),
+                  ctrl,
+                ]));
+              }
+              panel.append(
+                grid,
+                A.el("div", { style: "margin-top:14px" }, A.el("button", {
+                  type: "button", class: "btn-sm btn-teal", text: "Save Settings",
+                  onclick: async () => {
+                    const body = {};
+                    for (const [c, ctrl] of Object.entries(controls)) body[c] = ctrl._getVal();
+                    try { await A.api("PUT", "modules/" + modKey + "/" + table, body); A.toast("Saved!"); load(); }
+                    catch (e) { A.toast(e.message, true); }
+                  },
+                }))
+              );
+            } else {
+              const controls = {};
+              const grid = A.el("div", { class: "form-grid cols-2" });
+              for (const col of allCols) {
+                const ctrl = makeInput(col, "", res);
+                controls[col] = ctrl;
+                grid.appendChild(A.el("div", { class: "field" }, [
+                  A.el("label", { text: col.replace(/_/g, " ") + (keys.includes(col) ? " *" : "") }),
+                  ctrl,
+                ]));
+              }
+              panel.append(
+                grid,
+                A.el("div", { style: "margin:12px 0 16px" }, A.el("button", {
+                  type: "button", class: "btn-sm btn-teal", text: "Add / Update Row",
+                  onclick: async () => {
+                    const body = {};
+                    for (const [c, ctrl] of Object.entries(controls)) body[c] = ctrl._getVal();
+                    try { await A.api("PUT", "modules/" + modKey + "/" + table, body); A.toast("Saved!"); load(); }
+                    catch (e) { A.toast(e.message, true); }
+                  },
+                }))
+              );
+
+              const list = A.el("div", { class: "row-list" });
+              if (!rows.length) list.appendChild(A.el("div", { class: "empty-note", text: "No entries yet." }));
+              for (const row of rows) {
+                const title = keys.map((k) => {
+                  const v = row[k];
+                  if (k === "role_id" || k.endsWith("_role")) return A.roleName(res, v);
+                  if (k.endsWith("channel_id") || k.endsWith("_channel")) return A.channelName(res, v);
+                  return k + ": " + v;
+                }).join(" · ");
+                const sub = fields.map((f) => {
+                  const v = row[f];
+                  if (v == null || v === "") return null;
+                  if (f === "role_id" || f.endsWith("_role")) return f + ": " + A.roleName(res, v);
+                  if (f.endsWith("channel_id") || f.endsWith("_channel")) return f + ": " + A.channelName(res, v);
+                  return f + ": " + v;
+                }).filter(Boolean).join(" · ");
+
+                list.appendChild(A.el("div", { class: "list-item" }, [
+                  A.el("div", { class: "list-item-main" }, [
+                    A.el("div", { class: "list-item-title", text: title }),
+                    sub ? A.el("div", { class: "list-item-sub", text: sub }) : null,
+                  ]),
+                  A.el("button", {
+                    type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                    onclick: async () => {
+                      const body = {};
+                      for (const k of keys) body[k] = row[k];
+                      try { await A.api("DELETE", "modules/" + modKey + "/" + table, body); A.toast("Deleted."); load(); }
+                      catch (e) { A.toast(e.message, true); }
+                    },
+                  }),
+                ]));
+              }
+              panel.appendChild(list);
+            }
+
+            root.appendChild(panel);
+          }
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:120px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

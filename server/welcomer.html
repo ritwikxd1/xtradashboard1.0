@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Welcomer</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Welcomer", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+      let activeTab = "multi_welcome";
+      let cachedData = null;
+      let cachedRes = null;
+
+      const TEMPLATES = [
+        {
+          label: "Clean Welcome",
+          tab: "multi_welcome",
+          name: "main-welcome",
+          w_type: "simple",
+          w_msg: "Welcome to **{server_name}**, {user}! You are member #{server_membercount_ord}.",
+          embed_data: { title: "", description: "" },
+        },
+        {
+          label: "Teal Embed Card",
+          tab: "multi_welcome",
+          name: "embed-welcome",
+          w_type: "embed",
+          w_msg: "Glad to have you here, {user}!",
+          embed_data: {
+            title: "Welcome to {server_name}!",
+            description: "Hey {user_name}, welcome aboard!\nYou are our **{server_membercount_ord}** member.\nInvited by: {inviter_name}",
+            color: "#14b8a6",
+          },
+        },
+        {
+          label: "Simple Leave",
+          tab: "multi_leave",
+          name: "main-leave",
+          w_type: "simple",
+          w_msg: "**{user_name}** just left {server_name}. We now have {server_membercount} members.",
+          embed_data: { title: "", description: "" },
+        },
+      ];
+
+      function previewSubstitute(str) {
+        return String(str || "")
+          .replace(/\{user\}/g, "@Alex")
+          .replace(/\{user_name\}/g, "alex_dev")
+          .replace(/\{user_nick\}/g, "Alex")
+          .replace(/\{server_name\}/g, "XTRA Community")
+          .replace(/\{server_membercount\}/g, "1,248")
+          .replace(/\{server_membercount_ord\}/g, "1,248th")
+          .replace(/\{inviter_name\}/g, "Ritwik")
+          .replace(/\{inviter\}/g, "@Ritwik");
+      }
+
+      function render() {
+        const rows = (cachedData && cachedData[activeTab]) || [];
+        const isLeave = activeTab === "multi_leave";
+        root.textContent = "";
+
+        root.appendChild(A.el("div", { class: "page-hero" }, [
+          A.el("h1", { text: "Welcomer" }),
+          A.el("p", { text: "Manage welcome & leave setups with live preview and reusable built-in templates." }),
+        ]));
+
+        root.appendChild(A.el("div", { class: "tabs" }, [
+          A.el("button", { type: "button", class: "tab-btn" + (!isLeave ? " active" : ""), text: "Welcome Messages (" + ((cachedData.multi_welcome || []).length) + ")", onclick: () => { activeTab = "multi_welcome"; render(); } }),
+          A.el("button", { type: "button", class: "tab-btn" + (isLeave ? " active" : ""), text: "Leave Messages (" + ((cachedData.multi_leave || []).length) + ")", onclick: () => { activeTab = "multi_leave"; render(); } }),
+        ]));
+
+        // Form inputs
+        const nameIn = A.el("input", { class: "input", placeholder: isLeave ? "e.g. main-leave" : "e.g. main-welcome" });
+        const chSel = A.channelOptions(cachedRes, ["text", "news"], "", "Select target channel…");
+        const typeSel = A.el("select", { class: "select" }, [
+          A.el("option", { value: "simple", text: "Simple text message" }),
+          A.el("option", { value: "embed", text: "Embed card" }),
+          A.el("option", { value: "image", text: "Image card" }),
+        ]);
+        const msgIn = A.el("textarea", { class: "textarea", placeholder: "Welcome to {server_name}, {user}!" });
+        const embTitleIn = A.el("input", { class: "input", placeholder: "Embed title (optional)" });
+        const embDescIn = A.el("textarea", { class: "textarea", placeholder: "Embed description…" });
+        const autodelIn = A.el("input", { class: "input", type: "number", min: "0", max: "300", value: "0" });
+        const enCb = A.el("input", { type: "checkbox", checked: true });
+        const dmCb = A.el("input", { type: "checkbox", checked: false });
+        const menCb = A.el("input", { type: "checkbox", checked: !isLeave });
+
+        const previewBox = A.el("div", { class: "discord-preview" });
+        function updatePreview() {
+          previewBox.textContent = "";
+          const msg = previewSubstitute(msgIn.value || "(Your message preview appears here)");
+          previewBox.appendChild(A.el("div", { style: "white-space:pre-wrap;word-break:break-word", text: msg }));
+          if (typeSel.value === "embed" || embTitleIn.value || embDescIn.value) {
+            previewBox.appendChild(A.el("div", { class: "discord-embed" }, [
+              embTitleIn.value ? A.el("div", { class: "discord-embed-title", text: previewSubstitute(embTitleIn.value) }) : null,
+              A.el("div", { class: "discord-embed-desc", text: previewSubstitute(embDescIn.value || "Embed description preview") }),
+            ]));
+          }
+        }
+        [msgIn, embTitleIn, embDescIn, typeSel].forEach((el) => el.addEventListener("input", updatePreview));
+        typeSel.addEventListener("change", updatePreview);
+        updatePreview();
+
+        // Reusable templates strip
+        const tplRow = A.el("div", { class: "inline-actions", style: "margin-bottom:14px" }, [
+          A.el("span", { style: "font-size:12.5px;color:var(--t3);font-weight:600", text: "Templates:" }),
+          ...TEMPLATES.filter((t) => t.tab === activeTab).map((t) =>
+            A.el("button", {
+              type: "button", class: "btn-sm btn-outline", text: t.label,
+              onclick: () => {
+                nameIn.value = t.name;
+                typeSel.value = t.w_type;
+                msgIn.value = t.w_msg;
+                embTitleIn.value = t.embed_data.title || "";
+                embDescIn.value = t.embed_data.description || "";
+                updatePreview();
+                A.toast("Template applied — pick a channel and Save!");
+              },
+            })
+          ),
+        ]);
+
+        const saveBtn = A.el("button", {
+          type: "button", class: "btn-sm btn-teal", text: "Save Setup",
+          onclick: async () => {
+            const name = nameIn.value.trim();
+            if (!name) return A.toast("Setup name is required.", true);
+            if (!chSel.value) return A.toast("Choose a channel.", true);
+            const embedObj = (typeSel.value === "embed" || typeSel.value === "image")
+              ? { title: embTitleIn.value, description: embDescIn.value, color: "#14b8a6" }
+              : null;
+            saveBtn.disabled = true;
+            try {
+              await A.api("PUT", "modules/welcome/" + activeTab, {
+                name,
+                w_type: typeSel.value,
+                w_msg: msgIn.value,
+                channel_id: chSel.value,
+                embed_data: embedObj ? JSON.stringify(embedObj) : null,
+                autodel: parseInt(autodelIn.value || "0", 10) || 0,
+                enabled: enCb.checked ? 1 : 0,
+                dm_greet: dmCb.checked ? 1 : 0,
+                mention_user: menCb.checked ? 1 : 0,
+              });
+              A.toast("Welcomer setup saved!");
+              load();
+            } catch (e) { A.toast(e.message, true); }
+            finally { saveBtn.disabled = false; }
+          },
+        });
+
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("h2", { class: "panel-title", text: (isLeave ? "Create / Edit Leave" : "Create / Edit Welcome"), style: "margin-bottom:10px" }),
+          tplRow,
+          A.el("div", { class: "form-grid cols-2" }, [
+            A.el("div", { class: "field" }, [A.el("label", { text: "Setup Name" }), nameIn]),
+            A.el("div", { class: "field" }, [A.el("label", { text: "Target Channel" }), chSel]),
+            A.el("div", { class: "field" }, [A.el("label", { text: "Message Mode" }), typeSel]),
+            A.el("div", { class: "field" }, [A.el("label", { text: "Auto-delete (seconds, 0 = off)" }), autodelIn]),
+          ]),
+          A.el("div", { class: "field", style: "margin-top:12px" }, [A.el("label", { text: "Message Content" }), msgIn]),
+          A.el("div", { class: "form-grid cols-2", style: "margin-top:12px" }, [
+            A.el("div", { class: "field" }, [A.el("label", { text: "Embed Title (for embed/image mode)" }), embTitleIn]),
+            A.el("div", { class: "field" }, [A.el("label", { text: "Embed Description" }), embDescIn]),
+          ]),
+          A.el("div", { class: "inline-actions", style: "margin-top:14px" }, [
+            A.el("label", { class: "flag-chip" }, [enCb, A.el("span", { text: "Enabled" })]),
+            A.el("label", { class: "flag-chip" }, [dmCb, A.el("span", { text: "DM Greet" })]),
+            A.el("label", { class: "flag-chip" }, [menCb, A.el("span", { text: "Mention User" })]),
+          ]),
+          A.el("div", { class: "field", style: "margin-top:14px" }, [
+            A.el("label", { text: "Live Preview" }),
+            previewBox,
+            A.el("small", { text: "Placeholders: {user}, {user_name}, {server_name}, {server_membercount}, {server_membercount_ord}, {inviter_name}" }),
+          ]),
+          A.el("div", { style: "margin-top:14px" }, saveBtn),
+        ]));
+
+        // Saved setups list
+        const list = A.el("div", { class: "row-list" });
+        if (!rows.length) {
+          list.appendChild(A.el("div", { class: "empty-note", text: "No setups saved yet for this tab." }));
+        } else {
+          for (const r of rows) {
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: r.name }),
+                A.el("div", { class: "list-item-sub", text: (r.enabled ? "Active" : "Disabled") + " · " + (r.w_type || "simple") + " · " + A.channelName(cachedRes, r.channel_id) }),
+              ]),
+              A.el("div", { class: "inline-actions" }, [
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-outline", text: "Edit",
+                  onclick: () => {
+                    nameIn.value = r.name || "";
+                    chSel.value = r.channel_id || "";
+                    typeSel.value = r.w_type || "simple";
+                    msgIn.value = r.w_msg || "";
+                    autodelIn.value = String(r.autodel || 0);
+                    enCb.checked = Boolean(r.enabled);
+                    dmCb.checked = Boolean(r.dm_greet);
+                    menCb.checked = Boolean(r.mention_user);
+                    try {
+                      const e = r.embed_data ? JSON.parse(r.embed_data) : {};
+                      embTitleIn.value = e.title || "";
+                      embDescIn.value = e.description || "";
+                    } catch {
+                      embTitleIn.value = ""; embDescIn.value = "";
+                    }
+                    updatePreview();
+                    nameIn.scrollIntoView({ behavior: "smooth", block: "center" });
+                  },
+                }),
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                  onclick: async () => {
+                    try { await A.api("DELETE", "modules/welcome/" + activeTab, { name: r.name }); A.toast("Deleted."); load(); }
+                    catch (e) { A.toast(e.message, true); }
+                  },
+                }),
+              ]),
+            ]));
+          }
+        }
+        root.appendChild(A.el("section", { class: "panel" }, [
+          A.el("h2", { class: "panel-title", text: "Saved Setups (" + rows.length + ")", style: "margin-bottom:12px" }),
+          list,
+        ]));
+      }
+
+      async function load() {
+        try {
+          const [d, res] = await Promise.all([A.api("GET", "modules/welcome"), A.getResources(gid)]);
+          cachedData = d;
+          cachedRes = res;
+          render();
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:120px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>

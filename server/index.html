@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Server Overview</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <footer class="footer"><img src="/logo.png" alt=""><span>XTRA Dashboard</span></footer>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Server Settings", "/dashboard");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      const MOD_DEFS = [
+        {
+          group: "Security Modules",
+          id: "sec",
+          items: [
+            { key: "antinuke", title: "Antinuke", desc: "Detect and block destructive admin actions with whitelist control and automated protection.", href: "/server/antinuke", stripe: "" },
+            { key: "limit_system", title: "Limit System", desc: "Action-rate limits to contain abuse bursts with automated mitigation.", href: "/server/limit-system", stripe: "amber", soon: true },
+            { key: "emergency", title: "Emergency Mode", desc: "Manage emergency containment roles and authorized users for rapid server lockdown.", href: "/server/emergency", stripe: "red" },
+            { key: "extraowners", title: "Extra Owners", desc: "Delegate security-level configuration access to trusted co-owners.", href: "/server/module?m=extraowners", stripe: "navy" },
+            { key: "logging", title: "Logging", desc: "Route join, moderation, channel, role, message, and alert logs to channels.", href: "/server/module?m=logging", stripe: "" },
+            { key: "verification", title: "Verification", desc: "Protect entry with button-based member verification and logging.", href: "/server/module?m=verification", stripe: "green" },
+            { key: "lockrole", title: "Lock Role", desc: "Lock sensitive roles with automatic punishment and per-role whitelists.", href: "/server/module?m=lockrole", stripe: "amber" },
+            { key: "word_blacklist", title: "Word Blacklist", desc: "Filter prohibited words with configurable actions and bypass rules.", href: "/server/module?m=word_blacklist", stripe: "red" },
+            { key: "vanityguard", title: "Vanity Guard", desc: "Guard your server vanity URL against unauthorized changes.", href: "/server/module?m=vanityguard", stripe: "navy" },
+          ],
+        },
+        {
+          group: "Moderation & Threat Protection",
+          id: "mod",
+          items: [
+            { key: "admin_setup", title: "Admin Setup", desc: "Configure bot prefix, extra owners, authorized role, and trusted users.", href: "/server/admin-setup", stripe: "navy" },
+            { key: "moderation_setup", title: "Moderation Setup", desc: "Set up moderator/staff role aliases, jail channels, and anti-bot controls.", href: "/server/moderation-setup", stripe: "" },
+            { key: "automod", title: "Automod", desc: "Automated enforcement across spam, links, caps, invites, floods, and logging.", href: "/server/automod", stripe: "green" },
+            { key: "jail", title: "Jail System", desc: "Direct access to jail role, channel, log channel, and bypass lists.", href: "/server/module?m=jail", stripe: "amber" },
+            { key: "modtools", title: "Mod Tools", desc: "Trusted user registry, anti-bot channels, and whitelisted bots.", href: "/server/module?m=modtools", stripe: "navy" },
+          ],
+        },
+        {
+          group: "Server Management & Automation",
+          id: "mgmt",
+          items: [
+            { key: "welcomer", title: "Welcomer", desc: "Personalize welcome and leave messages with live preview and reusable templates.", href: "/server/welcomer", stripe: "" },
+            { key: "giveaway", title: "Giveaway", desc: "Start timed giveaways and manage active, ended, and rerolled giveaways.", href: "/server/giveaway", stripe: "navy" },
+            { key: "customrole", title: "Custom Role", desc: "Assign default role aliases or create custom role-toggle commands.", href: "/server/custom-role", stripe: "amber" },
+            { key: "autorole", title: "Autorole", desc: "Automatically assign roles to new human members and bots on join.", href: "/server/autorole", stripe: "green" },
+            { key: "autoreact", title: "Auto React", desc: "Auto-react to keyword triggers and specific channels with custom emojis.", href: "/server/auto-react", stripe: "" },
+            { key: "autoresponder", title: "Auto Responders", desc: "Reply automatically to matching message triggers with ignored channel/role rules.", href: "/server/auto-responders", stripe: "red" },
+            { key: "leveling", title: "Leveling", desc: "Configure XP rates, text/voice level-ups, role rewards, and multipliers.", href: "/server/module?m=leveling", stripe: "navy" },
+            { key: "j2c", title: "Join to Create", desc: "Temporary voice channels created automatically when members join a hub.", href: "/server/module?m=j2c", stripe: "" },
+            { key: "sticky", title: "Sticky Messages", desc: "Keep pinned helper messages at the bottom of active channels.", href: "/server/module?m=sticky", stripe: "amber" },
+            { key: "media", title: "Media Only", desc: "Restrict designated channels to images and attachments with user bypasses.", href: "/server/module?m=media", stripe: "green" },
+            { key: "invites", title: "Invite Tracker", desc: "Track invites and send custom invite greeting messages.", href: "/server/module?m=invites", stripe: "navy" },
+          ],
+        },
+      ];
+
+      let activityOffset = 0;
+      let activityItems = [];
+      let activityHasMore = false;
+      let loadingMore = false;
+      let syncing = false;
+
+      function renderSkeleton() {
+        root.textContent = "";
+        root.append(
+          A.el("div", { class: "panel" }, [
+            A.el("div", { class: "skeleton", style: "height:14px;width:90px;margin-bottom:12px" }),
+            A.el("div", { class: "skeleton", style: "height:28px;width:65%;margin-bottom:10px" }),
+            A.el("div", { class: "skeleton", style: "height:14px;width:85%" }),
+          ]),
+          A.el("div", { class: "panel" }, [
+            A.el("div", { class: "skeleton", style: "height:20px;width:160px;margin-bottom:16px" }),
+            A.el("div", { class: "skeleton", style: "height:52px;width:100%;margin-bottom:10px;border-radius:14px" }),
+            A.el("div", { class: "skeleton", style: "height:52px;width:100%;margin-bottom:10px;border-radius:14px" }),
+            A.el("div", { class: "stat-grid-2" }, [
+              A.el("div", { class: "skeleton", style: "height:68px;border-radius:14px" }),
+              A.el("div", { class: "skeleton", style: "height:68px;border-radius:14px" }),
+              A.el("div", { class: "skeleton", style: "height:68px;border-radius:14px" }),
+              A.el("div", { class: "skeleton", style: "height:68px;border-radius:14px" }),
+            ]),
+          ]),
+          A.el("div", { class: "panel" }, [
+            A.el("div", { class: "skeleton", style: "height:180px;width:180px;border-radius:50%;margin:12px auto" }),
+          ])
+        );
+      }
+
+      function makeBar(label, pct, href) {
+        const cls = A.scoreClass(pct);
+        return A.el("div", null, [
+          A.el("div", { class: "bar-head" }, [
+            A.el("span", { text: label }),
+            A.el("span", { class: "pct-" + cls, text: pct + "%" }),
+          ]),
+          A.el("div", { class: "bar-track" }, [
+            A.el("div", { class: "bar-fill " + cls, style: "width:" + Math.max(0, Math.min(100, pct)) + "%" }),
+          ]),
+        ]);
+      }
+
+      function makeCheckRow(label, state, meta) {
+        let icon;
+        if (state === "soon") {
+          icon = A.el("span", { class: "check-icon soon", text: "Soon" });
+        } else if (state) {
+          icon = A.el("span", { class: "check-icon ok", "aria-label": "Enabled" }, A.svgIcon("check", 13));
+        } else {
+          icon = A.el("span", { class: "check-icon no", "aria-label": "Not enabled" }, A.svgIcon("x", 13));
+        }
+        return A.el("div", { class: "check-row" }, [
+          A.el("span", { text: meta ? label + " (" + meta + ")" : label }),
+          icon,
+        ]);
+      }
+
+      function makeActivityItem(item) {
+        const sev = item.severity === "WARNING" ? "WARNING" : "INFO";
+        const avatar = A.el("div", { class: "activity-avatar" });
+        const init = (item.user_name || "?").trim().charAt(0).toUpperCase() || "?";
+        if (item.user_avatar) {
+          const img = A.el("img", { src: item.user_avatar, alt: "", referrerpolicy: "no-referrer" });
+          img.addEventListener("error", () => { avatar.textContent = init; });
+          avatar.appendChild(img);
+        } else {
+          avatar.textContent = init;
+        }
+        return A.el("article", { class: "activity-item" }, [
+          A.el("div", { class: "activity-top" }, [
+            A.el("div", { class: "activity-user" }, [
+              avatar,
+              A.el("div", { style: "min-width:0" }, [
+                A.el("div", { class: "activity-title", text: item.title }),
+                A.el("span", { class: "badge " + (sev === "WARNING" ? "amber" : "teal"), text: item.action, style: "margin-top:4px" }),
+              ]),
+            ]),
+            A.el("span", { class: "badge " + (sev === "WARNING" ? "amber" : "teal"), text: sev }),
+          ]),
+          A.el("p", { class: "activity-desc", text: item.description }),
+          A.el("div", { class: "chip-row" }, [
+            A.el("span", { class: "chip", text: "Module: " + item.module }),
+            A.el("span", { class: "chip", text: "Action: " + item.action }),
+            A.el("span", { class: "chip", text: A.formatTime(item.created_at) }),
+          ]),
+          A.el("div", { class: "activity-foot" }, [
+            A.el("span", { text: item.user_name }),
+            A.el("span", { text: "(" + item.user_id + ")" }),
+          ]),
+        ]);
+      }
+
+      function render(data) {
+        const g = data.guild;
+        const p = data.protection;
+        const mods = data.modules || {};
+        activityItems = (data.activity && data.activity.items) || [];
+        activityOffset = activityItems.length;
+        activityHasMore = Boolean(data.activity && data.activity.has_more);
+
+        root.textContent = "";
+
+        // 1. Hero
+        root.appendChild(
+          A.el("section", { class: "hero-card" }, [
+            A.el("div", { class: "hero-eyebrow", text: "OVERVIEW" }),
+            A.el("h1", { class: "hero-title", text: g.name }),
+            A.el("p", {
+              class: "hero-sub",
+              text: "Real-time XTRA server protection posture with live module configuration and audit tracking.",
+            }),
+          ])
+        );
+
+        // 2. Details + Score Ring split
+        const syncBtn = A.el("button", {
+          type: "button",
+          class: "btn-sm btn-outline",
+          disabled: syncing,
+          onclick: () => load(true),
+        }, [A.svgIcon("sync", 15), A.el("span", { text: syncing ? "Syncing…" : "Sync" })]);
+
+        const detailsCard = A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("h2", { class: "panel-title", text: "Server Details" }),
+            syncBtn,
+          ]),
+          A.el("div", { class: "detail-box" }, [
+            A.el("div", { class: "detail-meta" }, [
+              A.el("div", { class: "detail-label", text: "Server Name" }),
+              A.el("div", { class: "detail-value", text: g.name, title: g.name }),
+            ]),
+            A.el("button", {
+              type: "button",
+              class: "icon-btn",
+              "aria-label": "Copy server name",
+              onclick: () => A.copyText(g.name, "Server name"),
+            }, A.svgIcon("copy", 16)),
+          ]),
+          A.el("div", { class: "detail-box" }, [
+            A.el("div", { class: "detail-meta" }, [
+              A.el("div", { class: "detail-label", text: "Server ID" }),
+              A.el("div", { class: "detail-value mono", text: g.id }),
+            ]),
+            A.el("button", {
+              type: "button",
+              class: "icon-btn",
+              "aria-label": "Copy server ID",
+              onclick: () => A.copyText(g.id, "Server ID"),
+            }, A.svgIcon("copy", 16)),
+          ]),
+          A.el("div", { class: "stat-grid-2" }, [
+            A.el("div", { class: "mini-stat" }, [
+              A.el("div", { class: "mini-stat-label", text: "Type" }),
+              A.el("div", { class: "mini-stat-val", text: g.type }),
+            ]),
+            A.el("div", { class: "mini-stat" }, [
+              A.el("div", { class: "mini-stat-label", text: "Members" }),
+              A.el("div", { class: "mini-stat-val", text: g.members.toLocaleString() }),
+            ]),
+            A.el("div", { class: "mini-stat" }, [
+              A.el("div", { class: "mini-stat-label", text: "Channels" }),
+              A.el("div", { class: "mini-stat-val", text: g.channels.toLocaleString() }),
+            ]),
+            A.el("div", { class: "mini-stat" }, [
+              A.el("div", { class: "mini-stat-label", text: "Roles" }),
+              A.el("div", { class: "mini-stat-val", text: g.roles.toLocaleString() }),
+            ]),
+          ]),
+          A.el("div", { class: "bars-card" }, [
+            makeBar("Nuke Protection", p.nuke_protection),
+            makeBar("Emergency", p.emergency),
+            makeBar("Automod", p.automod),
+          ]),
+          A.el("div", { class: "quick-jumps" }, [
+            A.el("a", { class: "btn-sm btn-teal", href: A.withId("/server/antinuke", gid), text: "Open Antinuke" }),
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/emergency", gid), text: "Open Emergency Mode" }),
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/limit-system", gid), text: "Open Limit System" }),
+            A.el("a", { class: "btn-sm btn-outline", href: A.withId("/server/automod", gid), text: "Open Automod" }),
+          ]),
+        ]);
+
+        // 3. Score Ring Card
+        const R = 78;
+        const C = 2 * Math.PI * R;
+        const offset = C - (Math.max(0, Math.min(100, p.overall_score)) / 100) * C;
+        const tierCls = A.scoreClass(p.overall_score);
+        const strokeMap = { risk: "var(--red)", mod: "var(--amber)", good: "var(--green)", max: "var(--teal-bright)" };
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const ringSvg = document.createElementNS(svgNS, "svg");
+        ringSvg.setAttribute("viewBox", "0 0 184 184");
+        const bgCircle = document.createElementNS(svgNS, "circle");
+        bgCircle.setAttribute("class", "ring-bg");
+        bgCircle.setAttribute("cx", "92");
+        bgCircle.setAttribute("cy", "92");
+        bgCircle.setAttribute("r", String(R));
+        const fgCircle = document.createElementNS(svgNS, "circle");
+        fgCircle.setAttribute("class", "ring-fg");
+        fgCircle.setAttribute("cx", "92");
+        fgCircle.setAttribute("cy", "92");
+        fgCircle.setAttribute("r", String(R));
+        fgCircle.setAttribute("stroke-dasharray", C.toFixed(2));
+        fgCircle.setAttribute("stroke-dashoffset", offset.toFixed(2));
+        fgCircle.style.stroke = strokeMap[tierCls];
+        ringSvg.append(bgCircle, fgCircle);
+
+        const scoreCard = A.el("section", { class: "panel" }, [
+          A.el("div", { class: "panel-head" }, [
+            A.el("h2", { class: "panel-title", text: "Overall Protection Score" }),
+            A.el("span", { class: "live-pill", text: "Live" }),
+          ]),
+          A.el("div", { class: "ring-wrap" }, [
+            A.el("div", { class: "score-ring" }, [
+              ringSvg,
+              A.el("div", { class: "ring-center" }, [
+                A.el("div", { class: "ring-num", text: p.overall_score + "%" }),
+                A.el("div", { class: "ring-tier pct-" + tierCls, text: p.tier }),
+              ]),
+            ]),
+          ]),
+          A.el("div", { class: "ring-legend" }, [
+            A.el("div", { class: "legend-row" }, [A.el("span", { class: "legend-left" }, [A.el("span", { class: "dot red" }), "0–39%"]), A.el("strong", { text: "High Risk" })]),
+            A.el("div", { class: "legend-row" }, [A.el("span", { class: "legend-left" }, [A.el("span", { class: "dot amber" }), "40–70%"]), A.el("strong", { text: "Moderate" })]),
+            A.el("div", { class: "legend-row" }, [A.el("span", { class: "legend-left" }, [A.el("span", { class: "dot green" }), "71–90%"]), A.el("strong", { text: "Protected" })]),
+            A.el("div", { class: "legend-row" }, [A.el("span", { class: "legend-left" }, [A.el("span", { class: "dot teal" }), "91–100%"]), A.el("strong", { text: "Fully Secured" })]),
+            A.el("div", { class: "legend-note", text: "Calculated from active XTRA security modules, not Discord's built-in verification settings." }),
+          ]),
+        ]);
+
+        root.appendChild(A.el("div", { class: "overview-split" }, [detailsCard, scoreCard]));
+
+        // 4. Status Checklist Cards
+        const ck = p.checks;
+        const nukeState = ck.nuke.enabled ? (ck.nuke.logging ? "ok" : "partial") : "off";
+        const emgState = ck.emergency.roles_added ? (ck.emergency.authorized_user ? "ok" : "partial") : "off";
+        const amState = ck.automod.enabled ? (ck.automod.logging ? "ok" : "partial") : "off";
+
+        root.appendChild(
+          A.el("section", { class: "status-stack" }, [
+            A.el("div", { class: "status-card " + nukeState }, [
+              A.el("div", { class: "status-card-head" }, [
+                A.el("div", null, [
+                  A.el("h3", { text: "Nuke Protection" }),
+                  A.el("p", { text: ck.nuke.enabled ? "Antinuke defense active" : "No nuke system active" }),
+                ]),
+                A.el("span", { class: "badge " + (ck.nuke.enabled ? "green" : "red"), text: ck.nuke.enabled ? "Active" : "Off" }),
+              ]),
+              A.el("div", { class: "check-list" }, [
+                makeCheckRow("Enabled", ck.nuke.enabled),
+                makeCheckRow("Security Logging", ck.nuke.logging),
+                makeCheckRow("Whitelisted Users", ck.nuke.whitelisted > 0, String(ck.nuke.whitelisted)),
+                makeCheckRow("Advance Limit Protection", "soon"),
+              ]),
+            ]),
+            A.el("div", { class: "status-card " + emgState }, [
+              A.el("div", { class: "status-card-head" }, [
+                A.el("div", null, [
+                  A.el("h3", { text: "Emergency" }),
+                  A.el("p", { text: ck.emergency.lockdown_active ? "Lockdown currently active" : "Rapid containment controls" }),
+                ]),
+                A.el("span", { class: "badge " + (ck.emergency.roles_added ? "green" : "red"), text: ck.emergency.roles_added ? "Ready" : "Off" }),
+              ]),
+              A.el("div", { class: "check-list" }, [
+                makeCheckRow("Enabled", ck.emergency.enabled),
+                makeCheckRow("Roles Added", ck.emergency.roles_added, String(ck.emergency.roles_count)),
+                makeCheckRow("Authorized User", ck.emergency.authorized_user, String(ck.emergency.authorized_count) + "/5"),
+              ]),
+            ]),
+            A.el("div", { class: "status-card " + amState }, [
+              A.el("div", { class: "status-card-head" }, [
+                A.el("div", null, [
+                  A.el("h3", { text: "Automod" }),
+                  A.el("p", { text: ck.automod.events_enabled + "/" + ck.automod.events_total + " events configured" }),
+                ]),
+                A.el("span", { class: "badge " + (ck.automod.enabled ? "green" : "red"), text: ck.automod.enabled ? "Active" : "Off" }),
+              ]),
+              A.el("div", { class: "check-list" }, [
+                makeCheckRow("Enabled", ck.automod.enabled),
+                makeCheckRow("Events Enabled", ck.automod.events_enabled === ck.automod.events_total, ck.automod.events_enabled + "/" + ck.automod.events_total),
+                makeCheckRow("Logging", ck.automod.logging),
+                makeCheckRow("Per-Rule Exemptions", "soon"),
+              ]),
+            ]),
+          ])
+        );
+
+        // 5. Module Cards Grouped
+        for (const group of MOD_DEFS) {
+          const grid = A.el("div", { class: "modules-grid cols-3" });
+          for (const item of group.items) {
+            const st = mods[item.key] || {};
+            const badgeEl = item.soon
+              ? A.el("span", { class: "badge amber", text: "Coming soon" })
+              : A.el("span", { class: "badge " + (st.enabled ? "green" : "muted"), text: st.enabled ? "Active" : "Off" });
+
+            grid.appendChild(
+              A.el("article", { class: "mod-card" }, [
+                A.el("div", { class: "mod-stripe " + (item.stripe || "") }),
+                A.el("div", null, [
+                  A.el("div", { class: "mod-head" }, [
+                    A.el("h3", { class: "mod-title", text: item.title }),
+                    badgeEl,
+                  ]),
+                  A.el("p", { class: "mod-desc", text: item.desc }),
+                ]),
+                A.el("div", { class: "mod-foot" }, [
+                  A.el("a", {
+                    class: "btn-sm " + (item.soon ? "btn-outline" : "btn-teal"),
+                    href: A.withId(item.href, gid),
+                    text: item.soon ? "Details" : "Configure",
+                  }),
+                  A.el("span", { class: "mod-meta", text: st.meta || "" }),
+                ]),
+              ])
+            );
+          }
+          root.appendChild(
+            A.el("section", null, [
+              A.el("h2", { class: "group-heading", text: group.group }),
+              grid,
+            ])
+          );
+        }
+
+        // 6. Management Allocation Map (real counts from DB)
+        const allocItems = [
+          { label: "Welcomer", val: (mods.welcomer && mods.welcomer.count) || 0, color: "#14b8a6" },
+          { label: "Giveaway", val: (mods.giveaway && mods.giveaway.count) || 0, color: "#38bdf8" },
+          { label: "Custom Role", val: (mods.customrole && mods.customrole.count) || 0, color: "#f59e0b" },
+          { label: "Autorole", val: (mods.autorole && mods.autorole.count) || 0, color: "#22c55e" },
+          { label: "Auto React", val: (mods.autoreact && mods.autoreact.count) || 0, color: "#2dd4bf" },
+          { label: "Auto Responders", val: (mods.autoresponder && mods.autoresponder.count) || 0, color: "#f87171" },
+        ];
+        const allocTotal = allocItems.reduce((s, x) => s + x.val, 0);
+        const allocBar = A.el("div", { class: "alloc-bar" });
+        if (allocTotal > 0) {
+          for (const it of allocItems) {
+            if (it.val > 0) {
+              allocBar.appendChild(A.el("div", {
+                class: "alloc-seg",
+                style: "width:" + ((it.val / allocTotal) * 100).toFixed(2) + "%;background:" + it.color,
+                title: it.label + ": " + it.val,
+              }));
+            }
+          }
+        }
+        root.appendChild(
+          A.el("section", { class: "panel" }, [
+            A.el("div", { class: "panel-head" }, [
+              A.el("div", null, [
+                A.el("h2", { class: "panel-title", text: "XTRA Management Allocation Map" }),
+                A.el("p", { class: "panel-sub", text: allocTotal + " configured item(s) across core management modules" }),
+              ]),
+            ]),
+            allocBar,
+            A.el("div", { class: "alloc-legend" }, allocItems.map((it) =>
+              A.el("div", { class: "legend-row" }, [
+                A.el("span", { class: "legend-left" }, [
+                  A.el("span", { class: "dot", style: "background:" + it.color }),
+                  it.label,
+                ]),
+                A.el("strong", { text: String(it.val) }),
+              ])
+            )),
+          ])
+        );
+
+        // 7. Recent Dashboard Activity
+        const actList = A.el("div", { class: "activity-list", id: "act-list" });
+        if (!activityItems.length) {
+          actList.appendChild(A.el("div", { class: "empty-note", text: "No dashboard changes recorded yet. Every save you make here will appear in this log." }));
+        } else {
+          for (const it of activityItems) actList.appendChild(makeActivityItem(it));
+        }
+
+        const viewMoreBtn = A.el("button", {
+          type: "button",
+          class: "btn-sm btn-teal",
+          hidden: !activityHasMore,
+          onclick: async () => {
+            if (loadingMore) return;
+            loadingMore = true;
+            viewMoreBtn.disabled = true;
+            viewMoreBtn.textContent = "Loading…";
+            try {
+              const more = await A.api("GET", "activity", null, { limit: 10, offset: activityOffset });
+              const list = more.items || [];
+              for (const it of list) actList.appendChild(makeActivityItem(it));
+              activityOffset += list.length;
+              activityHasMore = Boolean(more.has_more);
+              viewMoreBtn.hidden = !activityHasMore;
+              viewMoreBtn.textContent = "View More";
+            } catch (e) {
+              A.toast(e.message, true);
+              viewMoreBtn.textContent = "View More";
+            } finally {
+              loadingMore = false;
+              viewMoreBtn.disabled = false;
+            }
+          },
+        }, "View More");
+
+        root.appendChild(
+          A.el("section", { class: "panel" }, [
+            A.el("div", { class: "panel-head" }, [
+              A.el("div", null, [
+                A.el("h2", { class: "panel-title", text: "Recent Dashboard Activity" }),
+                A.el("p", { class: "panel-sub", text: "Every change made through the XTRA web dashboard" }),
+              ]),
+            ]),
+            actList,
+            A.el("div", { style: "margin-top:14px;display:flex;justify-content:flex-end" }, viewMoreBtn),
+          ])
+        );
+      }
+
+      async function load(sync) {
+        if (!root.children.length) renderSkeleton();
+        if (sync) syncing = true;
+        try {
+          const data = await A.api("GET", "overview", null, { sync: Boolean(sync), include: "resources" });
+          if (data.resources) {
+            try { sessionStorage.setItem("xtra-cache:res:" + gid, JSON.stringify({ at: Date.now(), data: data.resources })); } catch {}
+          }
+          render(data);
+          if (sync) A.toast("Server details synced!");
+        } catch (e) {
+          root.textContent = "";
+          root.append(
+            A.noticeBox(e.message || "Could not load server overview."),
+            A.el("button", { type: "button", class: "btn-sm btn-teal", text: "Retry", onclick: () => load(false) })
+          );
+        } finally {
+          syncing = false;
+        }
+      }
+
+      load(false);
+    })();
+  </script>
+</body>
+</html>

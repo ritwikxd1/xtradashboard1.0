@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XTRA | Auto Responders</title><link rel="icon" href="/logo.png">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("xtra-theme")==="light"?"light":"dark"}catch(e){}</script>
+  <link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/server/app.css">
+</head>
+<body>
+  <main id="root" class="server-wrap"></main>
+  <script src="/server/app.js"></script>
+  <script>
+    (function () {
+      const A = window.XtraApp;
+      const gid = A.mountShell("Auto Responders", "/server");
+      if (!gid) return;
+      const root = document.getElementById("root");
+
+      async function load() {
+        try {
+          const [data, res] = await Promise.all([A.api("GET", "modules/autoresponder"), A.getResources(gid)]);
+          const items = data.autoresponses || [];
+          const igCh = data.ar_ignored_channels || [];
+          const igRl = data.ar_ignored_roles || [];
+
+          root.textContent = "";
+          root.appendChild(A.el("div", { class: "page-hero" }, [
+            A.el("h1", { text: "Auto Responders" }),
+            A.el("p", { text: "Automatically reply to matching message triggers with saved responses." }),
+          ]));
+
+          const nameIn = A.el("input", { class: "input", placeholder: "Trigger name (e.g. rules)" });
+          const matchSel = A.el("select", { class: "select" }, [
+            A.el("option", { value: "exact", text: "Exact match" }),
+            A.el("option", { value: "contains", text: "Contains" }),
+            A.el("option", { value: "startswith", text: "Starts with" }),
+            A.el("option", { value: "endswith", text: "Ends with" }),
+          ]);
+          const msgIn = A.el("textarea", { class: "textarea", placeholder: "Reply message content…" });
+          const pingCb = A.el("input", { type: "checkbox" });
+          const delCb = A.el("input", { type: "checkbox" });
+
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Add / Edit Responder", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", { class: "field" }, [A.el("label", { text: "Trigger" }), nameIn]),
+              A.el("div", { class: "field" }, [A.el("label", { text: "Match Type" }), matchSel]),
+            ]),
+            A.el("div", { class: "field", style: "margin-top:12px" }, [A.el("label", { text: "Response Message" }), msgIn]),
+            A.el("div", { class: "inline-actions", style: "margin-top:12px" }, [
+              A.el("label", { class: "flag-chip" }, [pingCb, A.el("span", { text: "Ping user on reply" })]),
+              A.el("label", { class: "flag-chip" }, [delCb, A.el("span", { text: "Delete trigger message" })]),
+            ]),
+            A.el("div", { style: "margin-top:14px" }, A.el("button", {
+              type: "button", class: "btn-sm btn-teal", text: "Save Responder",
+              onclick: async () => {
+                if (!nameIn.value.trim() || !msgIn.value.trim()) return A.toast("Trigger and reply required.", true);
+                try {
+                  await A.api("PUT", "modules/autoresponder/autoresponses", {
+                    name: nameIn.value.trim(),
+                    message: msgIn.value,
+                    match_type: matchSel.value,
+                    reply_ping: pingCb.checked ? 1 : 0,
+                    delete_trigger: delCb.checked ? 1 : 0,
+                  });
+                  A.toast("Auto responder saved!");
+                  load();
+                } catch (e) { A.toast(e.message, true); }
+              },
+            })),
+          ]));
+
+          const list = A.el("div", { class: "row-list" });
+          if (!items.length) list.appendChild(A.el("div", { class: "empty-note", text: "No auto responders saved yet." }));
+          for (const r of items) {
+            list.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("div", { class: "list-item-main" }, [
+                A.el("div", { class: "list-item-title", text: r.name + "  [" + (r.match_type || "exact") + "]" }),
+                A.el("div", { class: "list-item-sub", text: r.message }),
+              ]),
+              A.el("div", { class: "inline-actions" }, [
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-outline", text: "Edit",
+                  onclick: () => {
+                    nameIn.value = r.name || "";
+                    matchSel.value = r.match_type || "exact";
+                    msgIn.value = r.message || "";
+                    pingCb.checked = Boolean(r.reply_ping);
+                    delCb.checked = Boolean(r.delete_trigger);
+                    nameIn.scrollIntoView({ behavior: "smooth", block: "center" });
+                  },
+                }),
+                A.el("button", {
+                  type: "button", class: "btn-sm btn-danger-outline", text: "Delete",
+                  onclick: async () => {
+                    try { await A.api("DELETE", "modules/autoresponder/autoresponses", { name: r.name }); A.toast("Deleted."); load(); }
+                    catch (e) { A.toast(e.message, true); }
+                  },
+                }),
+              ]),
+            ]));
+          }
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Saved Responders (" + items.length + ")", style: "margin-bottom:12px" }),
+            list,
+          ]));
+
+          // Ignored channels & roles
+          const chSel = A.channelOptions(res, ["text", "news"], "", "Ignore channel…");
+          const rlSel = A.roleOptions(res, "", "Ignore role…", false);
+          const chList = A.el("div", { class: "row-list", style: "margin-top:10px" });
+          if (!igCh.length) chList.appendChild(A.el("div", { class: "empty-note", text: "No ignored channels." }));
+          for (const c of igCh) {
+            chList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("span", { class: "list-item-title", text: A.channelName(res, c.channel_id) }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/autoresponder/ar_ignored_channels", { channel_id: c.channel_id }); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+          const rlList = A.el("div", { class: "row-list", style: "margin-top:10px" });
+          if (!igRl.length) rlList.appendChild(A.el("div", { class: "empty-note", text: "No ignored roles." }));
+          for (const r of igRl) {
+            rlList.appendChild(A.el("div", { class: "list-item" }, [
+              A.el("span", { class: "list-item-title", text: A.roleName(res, r.role_id) }),
+              A.el("button", {
+                type: "button", class: "btn-sm btn-danger-outline", text: "Remove",
+                onclick: async () => {
+                  try { await A.api("DELETE", "modules/autoresponder/ar_ignored_roles", { role_id: r.role_id }); load(); }
+                  catch (e) { A.toast(e.message, true); }
+                },
+              }),
+            ]));
+          }
+
+          root.appendChild(A.el("section", { class: "panel" }, [
+            A.el("h2", { class: "panel-title", text: "Ignored Channels & Roles", style: "margin-bottom:12px" }),
+            A.el("div", { class: "form-grid cols-2" }, [
+              A.el("div", null, [
+                A.el("div", { class: "inline-actions" }, [
+                  A.el("div", { style: "flex:1;min-width:150px" }, chSel),
+                  A.el("button", { type: "button", class: "btn-sm btn-teal", text: "Add", onclick: async () => { if (!chSel.value) return; try { await A.api("PUT", "modules/autoresponder/ar_ignored_channels", { channel_id: chSel.value }); load(); } catch (e) { A.toast(e.message, true); } } }),
+                ]),
+                chList,
+              ]),
+              A.el("div", null, [
+                A.el("div", { class: "inline-actions" }, [
+                  A.el("div", { style: "flex:1;min-width:150px" }, rlSel),
+                  A.el("button", { type: "button", class: "btn-sm btn-teal", text: "Add", onclick: async () => { if (!rlSel.value) return; try { await A.api("PUT", "modules/autoresponder/ar_ignored_roles", { role_id: rlSel.value }); load(); } catch (e) { A.toast(e.message, true); } } }),
+                ]),
+                rlList,
+              ]),
+            ]),
+          ]));
+        } catch (e) {
+          root.textContent = "";
+          root.appendChild(A.noticeBox(e.message));
+        }
+      }
+
+      root.appendChild(A.el("div", { class: "panel" }, A.el("div", { class: "skeleton", style: "height:120px;border-radius:14px" })));
+      load();
+    })();
+  </script>
+</body>
+</html>
