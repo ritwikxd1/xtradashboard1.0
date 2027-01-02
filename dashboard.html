@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Manage your Discord servers with the XTRA dashboard.">
+  <title>XTRA | Dashboard</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Orbitron:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("xtra-theme");
+        document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+      } catch (e) {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M4 7h16M4 12h16M4 17h16"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M18 6 6 18M6 6l12 12"/>
+    </symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 12H5m6 6-6-6 6-6"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+    </symbol>
+    <symbol id="i-discord" viewBox="0 0 127.14 96.36" fill="currentColor">
+      <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
+    </symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2v10"/>
+      <path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>
+    </symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+      <path d="M3 3v5h5"/>
+      <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+      <path d="M16 16h5v5"/>
+    </symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <path d="M12 5v14M5 12h14"/>
+    </symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24" fill="currentColor">
+      <path d="m3 18-1-10 5.5 4L12 5l4.5 7L22 8l-1 10H3Zm0 2h18v1.5a.5.5 0 0 1-.5.5h-17a.5.5 0 0 1-.5-.5V20Z"/>
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3Z"/>
+    </symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+      <path d="M12 9v4M12 17h.01"/>
+    </symbol>
+    <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="6" rx="2"/>
+      <rect x="3" y="14" width="18" height="6" rx="2"/>
+      <path d="M7 7h.01M7 17h.01"/>
+    </symbol>
+  </svg>
+
+  <header class="navbar">
+    <div class="nav-group">
+      <button id="menu-btn" class="icon-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer">
+        <svg id="menu-icon" width="20" height="20"><use href="#i-menu"/></svg>
+      </button>
+      <a href="/dashboard" class="brand" aria-label="XTRA Dashboard">
+        <span class="brand-name">XTRA</span>
+        <span class="brand-page">Dashboard</span>
+      </a>
+    </div>
+    <div class="nav-group">
+      <button id="back-btn" class="icon-btn" type="button" aria-label="Go back">
+        <svg width="20" height="20"><use href="#i-back"/></svg>
+      </button>
+      <button id="theme-btn" class="icon-btn" type="button" aria-label="Toggle theme">
+        <svg id="theme-icon" width="20" height="20"><use href="#i-sun"/></svg>
+      </button>
+      <div id="nav-avatar" class="nav-avatar" aria-label="Account avatar">
+        <svg width="20" height="20"><use href="#i-discord"/></svg>
+      </div>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+  <nav id="nav-drawer" class="drawer" aria-label="Main navigation" hidden>
+    <div class="drawer-inner">
+      <div class="drawer-head">
+        <img class="drawer-logo" src="/logo.png" alt="XTRA logo">
+        <span class="drawer-brand">XTRA</span>
+      </div>
+      <a class="drawer-link active" href="/dashboard">
+        <svg width="18" height="18"><use href="#i-server"/></svg>
+        <span>Dashboard</span>
+      </a>
+      <a class="drawer-link" href="#servers-heading" id="drawer-servers">
+        <svg width="18" height="18"><use href="#i-settings"/></svg>
+        <span>Your Servers</span>
+      </a>
+      <a class="drawer-link" href="https://discord.com/oauth2/authorize?client_id=1048508657748430889&amp;permissions=8&amp;integration_type=0&amp;scope=bot+applications.commands" target="_blank" rel="noopener noreferrer">
+        <svg width="18" height="18"><use href="#i-plus"/></svg>
+        <span>Invite Xtra</span>
+      </a>
+      <a class="drawer-link logout-link" href="/api/auth/logout">
+        <svg width="18" height="18"><use href="#i-logout"/></svg>
+        <span>Logout</span>
+      </a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="profile-card" aria-label="User profile">
+      <div class="profile-main">
+        <div id="profile-avatar" class="profile-avatar">
+          <svg width="36" height="36"><use href="#i-discord"/></svg>
+        </div>
+        <div class="profile-info">
+          <h1 id="profile-name" class="profile-name">Loading…</h1>
+          <p class="profile-sub">Welcome back to your dashboard</p>
+          <div class="stats-row">
+            <span class="stat-item">Total Guilds: <strong id="stat-total">—</strong></span>
+            <span class="stat-item">Owned: <strong id="stat-owned">—</strong></span>
+            <span class="stat-item">With Bot: <strong id="stat-bot">—</strong></span>
+          </div>
+        </div>
+      </div>
+      <a id="logout-btn" class="btn btn-logout" href="/api/auth/logout">
+        <svg width="18" height="18"><use href="#i-logout"/></svg>
+        <span>Logout</span>
+      </a>
+    </section>
+
+    <section class="servers-section" aria-labelledby="servers-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="servers-heading" class="section-title">Your Servers</h2>
+          <p class="section-sub">Select a server to configure Xtra modules</p>
+        </div>
+        <button id="refresh-btn" class="refresh-btn" type="button" aria-label="Refresh servers" title="Refresh servers">
+          <svg width="20" height="20"><use href="#i-refresh"/></svg>
+        </button>
+      </div>
+
+      <div id="notice-banner" class="notice" role="status" aria-live="polite" hidden>
+        <svg width="18" height="18"><use href="#i-warn"/></svg>
+        <span id="notice-text" class="notice-text"></span>
+      </div>
+
+      <div id="servers-grid" class="servers-grid" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <img src="/logo.png" alt="">
+    <span>XTRA Dashboard</span>
+  </footer>
+
+  <script>
+    (function () {
+      const BOT_CLIENT_ID = "1048508657748430889";
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      const root = document.documentElement;
+      const themeBtn = document.getElementById("theme-btn");
+      const themeIcon = document.getElementById("theme-icon");
+      const menuBtn = document.getElementById("menu-btn");
+      const menuIcon = document.getElementById("menu-icon");
+      const drawer = document.getElementById("nav-drawer");
+      const drawerBackdrop = document.getElementById("drawer-backdrop");
+      const drawerServers = document.getElementById("drawer-servers");
+      const backBtn = document.getElementById("back-btn");
+      const navAvatar = document.getElementById("nav-avatar");
+      const profileAvatar = document.getElementById("profile-avatar");
+      const profileName = document.getElementById("profile-name");
+      const statTotal = document.getElementById("stat-total");
+      const statOwned = document.getElementById("stat-owned");
+      const statBot = document.getElementById("stat-bot");
+      const refreshBtn = document.getElementById("refresh-btn");
+      const noticeBanner = document.getElementById("notice-banner");
+      const noticeText = document.getElementById("notice-text");
+      const serversGrid = document.getElementById("servers-grid");
+
+      let isLoading = false;
+
+      function makeSvg(id, size) {
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("width", String(size));
+        svg.setAttribute("height", String(size));
+        svg.setAttribute("aria-hidden", "true");
+        const use = document.createElementNS(SVG_NS, "use");
+        use.setAttribute("href", "#" + id);
+        svg.appendChild(use);
+        return svg;
+      }
+
+      function applyTheme(theme) {
+        const next = theme === "light" ? "light" : "dark";
+        root.dataset.theme = next;
+        themeIcon.setAttribute("href", next === "light" ? "#i-moon" : "#i-sun");
+        themeBtn.setAttribute("aria-label", next === "light" ? "Switch to dark theme" : "Switch to light theme");
+        try {
+          localStorage.setItem("xtra-theme", next);
+        } catch (e) {
+          // ignore storage errors
+        }
+      }
+
+      applyTheme(root.dataset.theme);
+      themeBtn.addEventListener("click", function () {
+        applyTheme(root.dataset.theme === "dark" ? "light" : "dark");
+      });
+
+      function setDrawerOpen(open) {
+        menuBtn.setAttribute("aria-expanded", String(open));
+        menuBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+        menuIcon.setAttribute("href", open ? "#i-close" : "#i-menu");
+        if (open) {
+          drawer.hidden = false;
+          drawerBackdrop.hidden = false;
+          requestAnimationFrame(function () {
+            drawer.classList.add("open");
+            drawerBackdrop.classList.add("open");
+          });
+        } else {
+          drawer.classList.remove("open");
+          drawerBackdrop.classList.remove("open");
+          setTimeout(function () {
+            if (!drawer.classList.contains("open")) {
+              drawer.hidden = true;
+              drawerBackdrop.hidden = true;
+            }
+          }, 180);
+        }
+      }
+
+      menuBtn.addEventListener("click", function () {
+        const isOpen = menuBtn.getAttribute("aria-expanded") === "true";
+        setDrawerOpen(!isOpen);
+      });
+      drawerBackdrop.addEventListener("click", function () {
+        setDrawerOpen(false);
+      });
+      drawerServers.addEventListener("click", function () {
+        setDrawerOpen(false);
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && menuBtn.getAttribute("aria-expanded") === "true") {
+          setDrawerOpen(false);
+          menuBtn.focus();
+        }
+      });
+
+      backBtn.addEventListener("click", function () {
+        try {
+          if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+            history.back();
+            return;
+          }
+        } catch (e) {
+          // fall through
+        }
+        location.href = "/login";
+      });
+
+      function showNotice(message) {
+        if (!message) {
+          noticeBanner.hidden = true;
+          noticeText.textContent = "";
+          return;
+        }
+        noticeText.textContent = message;
+        noticeBanner.hidden = false;
+      }
+
+      function renderAvatar(container, avatarUrl, fallbackSize) {
+        container.textContent = "";
+        if (!avatarUrl) {
+          container.appendChild(makeSvg("i-discord", fallbackSize));
+          return;
+        }
+        const img = document.createElement("img");
+        img.src = avatarUrl;
+        img.alt = "";
+        img.referrerPolicy = "no-referrer";
+        img.addEventListener("error", function () {
+          container.textContent = "";
+          container.appendChild(makeSvg("i-discord", fallbackSize));
+        });
+        container.appendChild(img);
+      }
+
+      function renderSkeletons() {
+        serversGrid.textContent = "";
+        for (let i = 0; i < 4; i++) {
+          const card = document.createElement("div");
+          card.className = "server-card";
+          card.setAttribute("aria-hidden", "true");
+
+          const top = document.createElement("div");
+          top.className = "server-top";
+
+          const icon = document.createElement("div");
+          icon.className = "server-icon skeleton skel-avatar";
+
+          const meta = document.createElement("div");
+          meta.className = "server-meta";
+
+          const line1 = document.createElement("div");
+          line1.className = "skeleton skel-line";
+
+          const line2 = document.createElement("div");
+          line2.className = "skeleton skel-line short";
+
+          meta.append(line1, line2);
+          top.append(icon, meta);
+
+          const btn = document.createElement("div");
+          btn.className = "skeleton skel-btn";
+
+          card.append(top, btn);
+          serversGrid.appendChild(card);
+        }
+      }
+
+      function renderStateCard(title, message, showRetry) {
+        serversGrid.textContent = "";
+        const card = document.createElement("div");
+        card.className = "state-card";
+
+        const h3 = document.createElement("h3");
+        h3.textContent = title;
+
+        const p = document.createElement("p");
+        p.textContent = message;
+
+        card.append(h3, p);
+
+        if (showRetry) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-configure";
+          btn.appendChild(makeSvg("i-refresh", 17));
+          const span = document.createElement("span");
+          span.textContent = "Try Again";
+          btn.appendChild(span);
+          btn.addEventListener("click", loadDashboard);
+          card.appendChild(btn);
+        }
+
+        serversGrid.appendChild(card);
+      }
+
+      function getFirstLetter(name) {
+        const trimmed = String(name || "").trim();
+        if (!trimmed) return "?";
+        return Array.from(trimmed)[0].toUpperCase();
+      }
+
+      function buildInviteUrl(guildId) {
+        return (
+          "https://discord.com/oauth2/authorize?client_id=" +
+          BOT_CLIENT_ID +
+          "&permissions=8&integration_type=0&scope=bot+applications.commands&guild_id=" +
+          encodeURIComponent(String(guildId))
+        );
+      }
+
+      function renderGuildCard(guild) {
+        const card = document.createElement("article");
+        card.className = "server-card";
+
+        const top = document.createElement("div");
+        top.className = "server-top";
+
+        const iconBox = document.createElement("div");
+        iconBox.className = "server-icon";
+        const fallbackLetter = getFirstLetter(guild.name);
+
+        if (guild.iconUrl) {
+          const img = document.createElement("img");
+          img.src = guild.iconUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          img.referrerPolicy = "no-referrer";
+          img.addEventListener("error", function () {
+            iconBox.textContent = fallbackLetter;
+          });
+          iconBox.appendChild(img);
+        } else {
+          iconBox.textContent = fallbackLetter;
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "server-meta";
+
+        const nameEl = document.createElement("h3");
+        nameEl.className = "server-name";
+        nameEl.textContent = guild.name;
+        nameEl.title = guild.name;
+
+        const badge = document.createElement("div");
+        const isOwner = Boolean(guild.owner);
+        badge.className = "role-badge " + (isOwner ? "owner" : "admin");
+        badge.appendChild(makeSvg(isOwner ? "i-crown" : "i-shield", 14));
+        const roleLabel = document.createElement("span");
+        roleLabel.textContent = isOwner ? "Owner" : "Admin";
+        badge.appendChild(roleLabel);
+
+        meta.append(nameEl, badge);
+        top.append(iconBox, meta);
+
+        const action = document.createElement("a");
+        if (guild.hasBot) {
+          action.className = "btn btn-configure";
+          action.href = "/server?id=" + encodeURIComponent(String(guild.id));
+          action.appendChild(makeSvg("i-settings", 17));
+          const label = document.createElement("span");
+          label.textContent = "Configure";
+          action.appendChild(label);
+        } else {
+          action.className = "btn btn-add";
+          action.href = buildInviteUrl(guild.id);
+          action.target = "_blank";
+          action.rel = "noopener noreferrer";
+          action.appendChild(makeSvg("i-plus", 17));
+          const label = document.createElement("span");
+          label.textContent = "Add Bot to Server";
+          action.appendChild(label);
+        }
+
+        card.append(top, action);
+        return card;
+      }
+
+      async function loadDashboard() {
+        if (isLoading) return;
+        isLoading = true;
+        refreshBtn.disabled = true;
+        refreshBtn.classList.add("is-loading");
+
+        if (!serversGrid.children.length || serversGrid.querySelector(".state-card")) {
+          renderSkeletons();
+        }
+
+        try {
+          const res = await fetch("/api/me", {
+            credentials: "same-origin",
+            cache: "no-store",
+          });
+
+          if (res.status === 401) {
+            location.replace("/login");
+            return;
+          }
+
+          let data = null;
+          try {
+            data = await res.json();
+          } catch (e) {
+            data = null;
+          }
+
+          if (res.status === 429) {
+            const msg = (data && data.error) || "Discord is rate limiting requests. Please try again shortly.";
+            showNotice(msg);
+            if (!serversGrid.querySelector(".server-card:not([aria-hidden])")) {
+              renderStateCard("Rate Limited", msg, true);
+            }
+            return;
+          }
+
+          if (!res.ok || !data) {
+            const msg = (data && data.error) || "Could not load your servers. Please try again.";
+            showNotice(msg);
+            renderStateCard("Unable to Load Servers", msg, true);
+            return;
+          }
+
+          if (data.user) {
+            profileName.textContent = data.user.name || "Discord User";
+            renderAvatar(profileAvatar, data.user.avatarUrl, 36);
+            renderAvatar(navAvatar, data.user.avatarUrl, 20);
+          }
+
+          if (data.stats) {
+            statTotal.textContent = data.stats.total != null ? String(data.stats.total) : "0";
+            statOwned.textContent = data.stats.owned != null ? String(data.stats.owned) : "0";
+            statBot.textContent = data.stats.withBot != null ? String(data.stats.withBot) : "—";
+          }
+
+          showNotice(data.warning || "");
+
+          const guilds = Array.isArray(data.guilds) ? data.guilds : [];
+          if (!guilds.length) {
+            renderStateCard(
+              "No Manageable Servers Found",
+              "You need to be the Owner or have Administrator / Manage Server permissions in a Discord server to manage it here.",
+              true
+            );
+            return;
+          }
+
+          serversGrid.textContent = "";
+          const frag = document.createDocumentFragment();
+          for (const g of guilds) {
+            frag.appendChild(renderGuildCard(g));
+          }
+          serversGrid.appendChild(frag);
+        } catch (err) {
+          const msg = "Network error while loading your dashboard. Check your connection and try again.";
+          showNotice(msg);
+          if (!serversGrid.querySelector(".server-card:not([aria-hidden])")) {
+            renderStateCard("Connection Issue", msg, true);
+          }
+        } finally {
+          isLoading = false;
+          refreshBtn.disabled = false;
+          refreshBtn.classList.remove("is-loading");
+        }
+      }
+
+      refreshBtn.addEventListener("click", loadDashboard);
+      loadDashboard();
+    })();
+  </script>
+</body>
+</html>
